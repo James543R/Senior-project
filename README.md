@@ -1,2 +1,2 @@
 # Senior-project
-Redundacny Resolution of the Microbot Research Unit
+Redundancy Resolution of the Microbot Research Unit
