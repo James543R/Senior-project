@@ -2,10 +2,36 @@
 #include <fstream>
 #include <iomanip> // Required for formatting manipulators
 #include <cmath>
+#include <vector>
+#include <algorithm>
 
+// Constants for step sizes
+#define ELBOW_STEPS 4158
+#define WRIST_STEPS 1536
+
+// Structure to hold kinematics data
+struct KinematicsData {
+    double r; // Radius of arm
+    double elbow_angle; // Elbow angle in degrees
+    double wrist_angle; // Wrist angle in degrees
+};
 
 int main() {
 
+    // Home position angles for shoulder, elbow, and wrist in degrees
+    double shoulder_home = 90.0;
+    double elbow_home = 0.0;
+    double wrist_home = 0.0;
+
+    // Angle limits for shoulder, elbow, and wrist in degrees
+    double elbow_min = -227.0;
+    double elbow_max = 0.0;
+    double wrist_min = -115.0;
+    double wrist_max = 65.0;
+    
+    // Calculate degrees per step for elbow and wrist
+    double elbow_steps = 360.0 / ELBOW_STEPS;
+    double wrist_steps = 360.0 / WRIST_STEPS;
 
     // Pi constant
     constexpr double PI = 3.14159265358979323846;
@@ -23,73 +49,72 @@ int main() {
     // Set column width and alignment
     const int colWidth = 15;
 
-
     // Write Header Row
     file << std::left
+         << std::setw(colWidth) << "R (mm)"
          << std::setw(colWidth) << "Elbow (deg)"
          << std::setw(colWidth) << "Wrist (deg)"
-         << std::setw(colWidth) << "R (mm)"
          << "\n";
-
 
     // Write Divider Line
     file << std::string(colWidth * 3, '-') << "\n";
-
-
-    int i = 0;
-    int j = 0;
-
 
     // Link lengths
     double l1 = 177.8;
     double l2 = 177.8;
     double l3 = 135.5;
 
-
-    double r = 0; // Radius of arm
-
-
+    double r; // Radius of arm
     double radians = PI/180;
 
-
     // Cosines and sines
-    double c123 = cos((i+j)*radians);
-    double c12 = cos(i*radians);
-    double s123 = sin((i+j)*radians);
-    double s12 = sin(i*radians);
-
-
-   
-
+    double c123;
+    double c12;
+    double s123;
+    double s12;
 
     // x and y position
-    double x = 0;
-    double y = 0;
-    // Write Data Rows
-    while (i<101)
+    double x;
+    double y;
+
+    int i = elbow_min/elbow_steps; // Start from minimum elbow angle in steps
+    int j = wrist_min/wrist_steps; // Start from minimum wrist angle in steps
+
+    std::vector<KinematicsData> table;
+
+    table.reserve((elbow_max/elbow_steps - elbow_min/elbow_steps + 1) * (wrist_max/wrist_steps - wrist_min/wrist_steps + 1));
+
+    // Fill the table with kinematics data
+    while (i <= ELBOW_STEPS && i <= elbow_max/elbow_steps)
     {
-        while (j<101){
-            c123 = cos((i+j)*radians);
-            c12 = cos(i*radians);
-            s123 = sin((i+j)*radians);
-            s12 = sin(i*radians);
+        while (j <= WRIST_STEPS && j <= wrist_max/wrist_steps){
+            c123 = cos((i*elbow_steps+j*wrist_steps)*radians);
+            c12 = cos(i*elbow_steps*radians);
+            s123 = sin((i*elbow_steps+j*wrist_steps)*radians);
+            s12 = sin(i*elbow_steps*radians);
             x = l3*c123+l2*c12+l1;
             y = l3*s123+l2*s12;
             r = sqrt(x*x + y*y);
-
-
-        file << std::left
-            << std::setw(colWidth) << i
-            << std::setw(colWidth) << j
-            << std::setw(colWidth) << r
-            << "\n";
-           
+            table.push_back({r, i*elbow_steps, j*wrist_steps});
             j++;
         }
         i++;
-        j = 0;
+        j = wrist_min/wrist_steps;
     }
 
+    // Sort the table by radius (r)
+    std::sort(table.begin(), table.end(), [](const KinematicsData& a, const KinematicsData& b) {
+        return a.r < b.r;
+    });
+
+    // Write the data to the file in degrees and millimeters
+    for (const auto& row : table) {
+        file << std::left
+            << std::setw(colWidth) << row.r
+            << std::setw(colWidth) << row.elbow_angle
+            << std::setw(colWidth) << row.wrist_angle
+            << "\n";
+    }
 
     file.close();
     return 0;
