@@ -1,21 +1,33 @@
 #include "kinematics.h"
+#include <fstream>
 #include <vector>
 #include <algorithm>
 #include <iostream>
-#define PI 3.14159265358979323846
-#define D2R (PI / 180.0)
-#define R2D (180.0 / PI)
+#define D2R (M_PI / 180.0)
+#define R2D (180.0 / M_PI)
 
-void LookupKinematics(double x, double y, const std::vector<KinematicEntry>& table, Jointspace &j) {
+void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j) {
    // Calculate the radius from the origin to the point (x, y)
    double r = sqrt(x * x + y * y);
    
    // Out-of-bounds handling
-    if (targetR < table.front().r) {
-        return table.front();
+    if (r < table.front().r) {
+        j.t[1] = 0;
+        j.t[2] = 0;
+        j.t[3] = table.front().elbowDeg * D2R;
+        j.t[4] = table.front().wristDeg * D2R;
+        j.t[5] = 0;
+        j.t[6] = j.t[3];
+        return;
     }
-    if (targetR > table.back().r) {
-        return table.back();
+    if (r > table.back().r) {
+        j.t[1] = 0;
+        j.t[2] = 0;
+        j.t[3] = table.back().elbowDeg * D2R;
+        j.t[4] = table.back().wristDeg * D2R;
+        j.t[5] = 0;
+        j.t[6] = j.t[3];
+        return;
     }
 
     // Binary search
@@ -77,8 +89,39 @@ int Microbot::MoveTo(Taskspace &t, Taskspace &c, const KinematicTable& table){
 	    scanf("%d", &repeat);
 	    return(repeat);
 }
-int Microbot::GoHome(Taskspace &t){
-	Taskspace home = {0, 90, 0, 0, 0, 0}; // Home Position
-   int i = MoveTo(home, t);
+int Microbot::GoHome(Taskspace &t, const KinematicTable& table){
+   Taskspace home = {0, 90, 0, 0, 0, 0}; // Home Position (THIS IS IN JOINT SPACE ... NEEDS TO BE CONVERTED)
+   int i = MoveTo(home, t, table);
    return(i);
+}
+
+void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
+    Registerspace delta;
+    Jointspace next;
+    int repeat = 1;
+    while(repeat == 1){
+        printf("Enter desired theta1, theta2, and theta3: \n t =  ");fflush(stdout);
+        scanf("%d %d %d", &next.t[2], &next.t[3], &next.t[4]);
+        // Calculate the differences in joint angles
+        // Delta 1, 5, and g will always be zero for this implementation
+        double delta1 = 0;
+        double delta2 = next.t[2] - current.t[2];
+        double delta3 = next.t[3] - current.t[3];
+        double delta4 = next.t[4] - current.t[4];
+        double delta5 = 0;
+        double delta_g = 0;
+        double delta23 = delta2 + delta3;
+        double delta234 = delta23 + delta4;
+        delta.r[1] = (int) (BASE_STEPS * (delta1))/(2*PI);
+        delta.r[2] = (int) -(SHOULDER_STEPS * (delta2))/(2*PI);
+        delta.r[3] = (int) -(ELBOW_STEPS * (delta23))/(2*PI);
+        delta.r[4] = (int) -(RIGHT_STEPS * (delta234 - delta5))/(2*PI);
+        delta.r[5] = (int) -(LEFT_STEPS * (delta234 + delta5))/(2*PI);
+        delta.r[6] = (int) (delta.r[3] + GRIPPER_STEPS * (delta_g));
+        current = next; // Update the current position
+        SendStep(speed, delta); // Send instruction to the microbot
+        printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
+        fflush(stdout);
+        scanf("%d", &repeat);
+    }
 }
