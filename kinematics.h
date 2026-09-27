@@ -1,15 +1,10 @@
 #ifndef KINEMATICS_H
 #define KINEMATICS_H
 /*
-	ELE 317/517 - Introduction to Robotics.
+	EGN 402 - Capstone Project.
 	Header file containing definitions of the Microbot class.
 	This class contains data members and functions dealing
 	with the Microbot.
-	Last revision date : 2-4-99 by Jamie Stultz
-	Last revision date : 10-11-2018 by Scott Harding: Replaced all Pointer function parms with type Reference
-		so function args do not need to be passed using address-of "&" operator, e.g., InverseKinematics(t,&j) becomes
-		InverseKinematics(t,j).
-	Last revision date : 6-18-2019 by Scott Harding: simplify the headers for exclusive use by EGN 317
 */
 #include <cmath>
 #include <stdio.h>
@@ -17,7 +12,9 @@
 #include <string.h>
 #include <string>
 #include <vector>
-#include "serial.h"
+// The serial implementation is included by the source file that uses it.
+// Keep this header independent from the serial library's include path.
+class CSerial;
 #define BASE_STEPS 7072
 #define SHOULDER_STEPS 7072
 #define ELBOW_STEPS 4158
@@ -31,6 +28,9 @@ constexpr double PI = 3.14159265358979323846;
 		double elbowDeg; // Elbow angle (degrees)
 		double wristDeg; // Wrist angle (degrees)
 	};
+
+	using KinematicTable = std::vector<KinematicEntry>;
+
 	struct Taskspace
 	{
 		double x,y,z,p,r,g;
@@ -46,7 +46,7 @@ constexpr double PI = 3.14159265358979323846;
 class Microbot
 {
 private:
-	CSerial port;
+	CSerial* port;
 public:
 // Constructor
 	Microbot();
@@ -55,8 +55,9 @@ public:
 	void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j);
 	int InverseKinematics(Taskspace t, Jointspace &j);
 	int ForwardKinematics(Jointspace j, Taskspace &t);
-	int MoveTo(Taskspace &t, Taskspace &c);
-	int GoHome(Taskspace &t);
+	int MoveTo(Taskspace &t, Taskspace &c, const KinematicTable& table);
+	int GoHome(Taskspace &t, const KinematicTable& table);
+	void ForwardKinematicsMove(int speed, Jointspace &current);
 	
 	// written in interface.cpp
 	int SendStep(int speed, Registerspace delta);
