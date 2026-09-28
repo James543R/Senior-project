@@ -6,7 +6,7 @@
 #define D2R (M_PI / 180.0)
 #define R2D (180.0 / M_PI)
 
-void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j) {
+void Microbot::LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j) {
    // Calculate the radius from the origin to the point (x, y)
    double r = sqrt(x * x + y * y);
    
@@ -96,18 +96,18 @@ int Microbot::GoHome(Taskspace &t, const KinematicTable& table){
 }
 
 void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
-    Registerspace delta;
-    Jointspace next;
+    Registerspace delta = {0};
+    Jointspace next = {0};
     int repeat = 1;
     while(repeat == 1){
         printf("Enter desired theta1, theta2, and theta3: \n t =  ");fflush(stdout);
-        scanf("%d %d %d", &next.t[2], &next.t[3], &next.t[4]);
+        scanf("%lf %lf %lf", &next.t[2], &next.t[3], &next.t[4]);
         // Calculate the differences in joint angles
         // Delta 1, 5, and g will always be zero for this implementation
         double delta1 = 0;
-        double delta2 = next.t[2] - current.t[2];
-        double delta3 = next.t[3] - current.t[3];
-        double delta4 = next.t[4] - current.t[4];
+        double delta2 = (next.t[2] - current.t[2]) * D2R;
+        double delta3 = (next.t[3] - current.t[3]) * D2R;
+        double delta4 = (next.t[4] - current.t[4]) * D2R;
         double delta5 = 0;
         double delta_g = 0;
         double delta23 = delta2 + delta3;
@@ -118,10 +118,11 @@ void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
         delta.r[4] = (int) -(RIGHT_STEPS * (delta234 - delta5))/(2*PI);
         delta.r[5] = (int) -(LEFT_STEPS * (delta234 + delta5))/(2*PI);
         delta.r[6] = (int) (delta.r[3] + GRIPPER_STEPS * (delta_g));
-        current = next; // Update the current position
+		//printf("%f %f %f \n", next.t[2], next.t[3], next.t[4]);
+		//printf("%f %f %f \n", current.t[2], current.t[3], current.t[4]);
         SendStep(speed, delta); // Send instruction to the microbot
-        printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
+		current = next; // Update the current position
+        printf("Enter 1 to continue or 0 to exit ");
         fflush(stdout);
         scanf("%d", &repeat);
     }
-}
