@@ -38,6 +38,6 @@ int main()
 	printf("Program succeffully exited.");fflush(stdout);
 	*/
 
-	j = {0, 90, 0, 0, 0, 0}; // Home position of the robot
+	j = {0.0, 0.0, 90.0, 0.0, 0.0, 0.0, 0.0}; // Home position of the robot
 	robot.ForwardKinematicsMove(spe, j);
 }
