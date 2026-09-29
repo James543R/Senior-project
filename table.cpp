@@ -24,10 +24,12 @@ int main() {
     double wrist_home = 0.0;
 
     // Angle limits for shoulder, elbow, and wrist in degrees
-    double elbow_min = -227.0;
-    double elbow_max = 0.0;
-    double wrist_min = -115.0;
-    double wrist_max = 65.0;
+    double shoulder_min = -18;
+    double shoulder_max = 135;
+    double elbow_min = -150.0;
+    double elbow_max = 65.0;
+    double wrist_min = -65.0;
+    double wrist_max = 105.0;
     
     // Calculate degrees per step for elbow and wrist
     double elbow_steps = 360.0 / ELBOW_STEPS;
