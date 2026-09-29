@@ -65,7 +65,7 @@ public:
     void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j);
     int InverseKinematics(Taskspace t, Jointspace &j);
     int ForwardKinematics(Jointspace j, Taskspace &t);
-    int MoveTo(Taskspace &t, Taskspace &c, const KinematicTable& table);
+    void MoveTo(double x, double y, const KinematicTable& table);
     int GoHome(Taskspace &t, const KinematicTable& table);
     void ForwardKinematicsMove(int speed, Jointspace &current);
     
