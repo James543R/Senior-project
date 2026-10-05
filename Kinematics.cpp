@@ -44,6 +44,7 @@ void Microbot::LookupKinematics(double x, double y, const KinematicTable& table,
       j.t[6] = j.t[3];
    }
 }
+
 bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table) {
     std::ifstream file(filename);
     if (!file.is_open()) {
@@ -63,6 +64,8 @@ bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>
     file.close();
     return !table.empty();
 }
+
+/*
 void Microbot::MoveTo(double x, double y, const KinematicTable& table){
 	    Registerspace delta;
 	    Jointspace next;
@@ -91,11 +94,13 @@ void Microbot::MoveTo(double x, double y, const KinematicTable& table){
             scanf("%d", &repeat);
         }
 }
+
 int Microbot::GoHome(Taskspace &t, const KinematicTable& table){
    Taskspace home = {0, 90, 0, 0, 0, 0}; // Home Position (THIS IS IN JOINT SPACE ... NEEDS TO BE CONVERTED)
    int i = MoveTo(home, t, table);
    return(i);
 }
+*/
 
 void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
     Registerspace delta = {0};
@@ -127,8 +132,6 @@ void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
         delta.r[4] = (int) -(RIGHT_STEPS * (delta234 - delta5))/(2*PI);
         delta.r[5] = (int) -(LEFT_STEPS * (delta234 + delta5))/(2*PI);
         delta.r[6] = (int) (delta.r[3] + GRIPPER_STEPS * (delta_g));
-		//printf("%f %f %f \n", next.t[2], next.t[3], next.t[4]);
-		//printf("%f %f %f \n", current.t[2], current.t[3], current.t[4]);
         SendStep(speed, delta); // Send instruction to the microbot
 		current = next; // Update the current position
         printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
