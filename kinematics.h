@@ -19,7 +19,15 @@
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#if __has_include("Serial.h")
 #include "Serial.h"
+#elif __has_include(<Serial.h>)
+#include <Serial.h>
+#else
+// Allow IntelliSense to parse this header when the hardware serial library
+// is not available in the current include path.
+class CSerial {};
+#endif
 
 #define BASE_STEPS 7072
 #define SHOULDER_STEPS 7072
@@ -68,6 +76,7 @@ public:
     void MoveTo(double x, double y, const KinematicTable& table);
     int GoHome(Taskspace &t, const KinematicTable& table);
     void ForwardKinematicsMove(int speed, Jointspace &current);
+    void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
     
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
