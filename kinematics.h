@@ -73,11 +73,11 @@ public:
     void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j);
     int InverseKinematics(Taskspace t, Jointspace &j);
     int ForwardKinematics(Jointspace j, Taskspace &t);
-    void MoveTo(double x, double y, const KinematicTable& table);
+    //void MoveTo(double x, double y, const KinematicTable& table);
     int GoHome(Taskspace &t, const KinematicTable& table);
     void ForwardKinematicsMove(int speed, Jointspace &current);
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
-    
+
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
     int SendClose(int speed, int force);
