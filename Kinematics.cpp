@@ -9,7 +9,7 @@
 void Microbot::LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j) {
    // Calculate the radius from the origin to the point (x, y)
    double r = sqrt(x * x + y * y);
-   
+
    // Out-of-bounds handling
     if (r < table.front().r) {
         j.t[1] = 0;
@@ -138,4 +138,5 @@ void Microbot::ForwardKinematicsMove(int speed, Jointspace &current){
         fflush(stdout);
         scanf("%d", &repeat);
     }
+    printf("Program successfully exited");
 }
