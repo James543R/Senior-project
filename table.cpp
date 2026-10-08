@@ -99,10 +99,10 @@ int main() {
         j = wrist_min/wrist_steps;
     }
 
-    // Sort the table by radius (r) and then by elbow angle in 1mm tolerances in ascending order
+    // Sort the table by radius (r) and then by elbow angle in 0.5mm tolerances in ascending order
     std::sort(table.begin(), table.end(), [](const KinematicsData& a, const KinematicsData& b) {
-        int bin_a = floor(a.r);
-        int bin_b = floor(b.r);
+        int bin_a = floor(a.r * 2);
+        int bin_b = floor(b.r * 2);
         if (bin_a != bin_b){
             return bin_a < bin_b;
         }
