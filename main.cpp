@@ -12,10 +12,7 @@ int main()
 	Jointspace j;				// Local variable for kinematic calculations
 	Taskspace t;				// Local variable for kinematic calculations
 
-
 	int spe = 235;				// Motor speed; should not be higher than 240
-	int i = 1;
-	int out = 0;
 
 	/*
 	KinematicTable table;
@@ -39,5 +36,5 @@ int main()
 	*/
 
 	j = {0.0, 0.0, 90.0, 0.0, 0.0, 0.0, 0.0}; // Home position of the robot
-	robot.ForwardKinematicsMove(spe, j);
+	robot.MoveTo(spe, j);
 }
