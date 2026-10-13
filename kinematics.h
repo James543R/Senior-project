@@ -35,6 +35,12 @@ class CSerial {};
 #define RIGHT_STEPS 1536
 #define LEFT_STEPS 1536
 #define GRIPPER_STEPS 13.2
+#define BIN_RESOLUTION 0.5  // Resolution for bin locations in millimeters
+#define MIN_RADIUS 88       // Minimum radius for the kinematic table in millimeters
+#define MAX_RADIUS 491.1    // Maximum radius for the kinematic table in millimeters
+#define NUM_BINS ceil((MAX_RADIUS - MIN_RADIUS) / BIN_RESOLUTION)  // Number of bins for the bin locations
+
+using namespace std;
 
 constexpr double PI = 3.14159265358979323846;
 
@@ -52,13 +58,21 @@ struct Registerspace
     int r[9];
 };
 
+// Kinematic table entry structure
 struct KinematicEntry {
     double r;        // Radius (mm)
     double elbowDeg; // Elbow angle (degrees)
     double wristDeg; // Wrist angle (degrees)
 };
 
-using KinematicTable = std::vector<KinematicEntry>;
+// Structure to hold the bin number and the starting and ending indices of the bin
+// For use in the BinLocations function
+struct Bins {
+	streamoff starting_offset;  // Byte offset of the first entry
+	streamoff ending_offset;    // Byte offset immediately after the last entry
+};
+
+using KinematicTable = vector<KinematicEntry>;
 
 class Microbot
 {
@@ -76,6 +90,8 @@ public:
     void MoveTo(int speed, Jointspace &current);
     void MoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat);
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
+    bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table);
+    void BinLocations(string filename, vector<Bins>& binArray);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
