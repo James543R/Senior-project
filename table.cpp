@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 #include <algorithm>
+#include <limits>
 
 // Constants for step sizes
 #define ELBOW_STEPS 4158
@@ -11,12 +12,13 @@
 
 // Structure to hold kinematics data
 struct KinematicsData {
-    double r; // Radius of arm
+    double r;           // Radius of arm
     double elbow_angle; // Elbow angle in degrees
     double wrist_angle; // Wrist angle in degrees
 };
 
 int main() {
+    int precision = 7;
     
     // Angle limits for shoulder, elbow, and wrist in degrees
     double shoulder_min = -18;
@@ -34,7 +36,7 @@ int main() {
     constexpr double PI = 3.14159265358979323846;
 
 
-    std::ofstream file("kinematics_table.txt");
+    std::ofstream file("kinematic_table.txt");
 
 
     if (!file.is_open()) {
@@ -44,7 +46,7 @@ int main() {
 
 
     // Set column width and alignment
-    const int colWidth = 15;
+    const int colWidth = 25;
 
     // Write Header Row
     file << std::left
@@ -110,6 +112,7 @@ int main() {
     });
 
     // Write the data to the file in degrees and millimeters
+    file << std::setprecision(precision);
     for (const auto& row : table) {
         file << std::left
             << std::setw(colWidth) << row.r
