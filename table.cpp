@@ -17,17 +17,14 @@ struct KinematicsData {
 };
 
 int main() {
-
-    // Home position angles for shoulder, elbow, and wrist in degrees
-    double shoulder_home = 90.0;
-    double elbow_home = 0.0;
-    double wrist_home = 0.0;
-
+    
     // Angle limits for shoulder, elbow, and wrist in degrees
-    double elbow_min = -227.0;
-    double elbow_max = 0.0;
-    double wrist_min = -115.0;
-    double wrist_max = 65.0;
+    double shoulder_min = -18;
+    double shoulder_max = 135;
+    double elbow_min = -150.0;
+    double elbow_max = 65.0;
+    double wrist_min = -65.0;
+    double wrist_max = 105.0;
     
     // Calculate degrees per step for elbow and wrist
     double elbow_steps = 360.0 / ELBOW_STEPS;
@@ -102,9 +99,14 @@ int main() {
         j = wrist_min/wrist_steps;
     }
 
-    // Sort the table by radius (r)
+    // Sort the table by radius (r) and then by elbow angle in 0.5mm tolerances in ascending order
     std::sort(table.begin(), table.end(), [](const KinematicsData& a, const KinematicsData& b) {
-        return a.r < b.r;
+        int bin_a = floor(a.r * 2);
+        int bin_b = floor(b.r * 2);
+        if (bin_a != bin_b){
+            return bin_a < bin_b;
+        }
+        return a.elbow_angle < b.elbow_angle;
     });
 
     // Write the data to the file in degrees and millimeters
