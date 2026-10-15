@@ -7,13 +7,70 @@
 #define D2R (PI / 180.0)
 #define R2D (180.0 / PI)
 
+const string filePath = "Kinematics/kinematic_table.txt";
+
 // The max amount of motor steps before the wrist starts to rotate
-int max_wrist_steps = 1536; // Example value, replace with actual maximum wrist steps
+// ABSOLUTE MAX IS ABOUT 830. USING 780 FOR SAFETY
+int max_wrist_steps = 780; // Example value, replace with actual maximum wrist steps
 
 // Tracker to check that the wrist motor hasn't exceeded its limits
 int wrist_motor_steps = 0;
 
 using namespace std;
+
+// Function to calculate the kinematics for the shoulder based on x and y coordinates
+void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray) {
+    // Calculate the radius from the origin to the x, y coordinates
+    double r = sqrt(x * x + y * y);
+
+    // Collect the bin location associated with the radius
+    int binIndex = floor(r / BIN_RESOLUTION) - floor(MIN_RADIUS / BIN_RESOLUTION);
+
+    // Collect the kinematic entries from the corresponding bin
+    vector<KinematicEntry> binEntries;
+    CollectEntriesFromBin(filePath, binArray[binIndex], binEntries);
+
+    double elbowAngle = 0;
+    double wristAngle = 0;
+    double alpha = 0;
+
+    // Calculate the angle from the origin to the point (x, y)
+    double phi = atan2(y, x) * R2D; 
+    for (int i = 0; i < binEntries.size(); ++i) {
+        elbowAngle = binEntries[i].elbowDeg;
+        wristAngle = binEntries[i].wristDeg;
+        alpha = binEntries[i].alpha;
+
+        // Calculate the shoulder angle based on the kinematic equations
+        binEntries[i].shoulderDeg = phi - alpha;
+
+        // For debugging purposes
+        cout << "Entry " << i << ": Radius = " << binEntries[i].r
+             << ", Elbow Angle = " << binEntries[i].elbowDeg
+             << ", Wrist Angle = " << binEntries[i].wristDeg
+			 << ", Alpha Angle = " << binEntries[i].alpha
+             << ", Shoulder Angle = " << binEntries[i].shoulderDeg << endl;
+    }
+}
+
+// Collects all kinematic entries from a specific bin in the kinematic table file
+void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries) {
+    ifstream file(filename, ios::binary);
+
+    // Start reading from the starting offset of the bin
+    file.seekg(bin.starting_offset);
+
+    // Read lines until reaching the ending offset of the bin
+    string line;
+    KinematicEntry entry;
+    while (file && file.tellg() < bin.ending_offset && getline(file, line)) {
+        istringstream row(line);
+        if (row >> entry.r >> entry.elbowDeg >> entry.wristDeg >> entry.alpha) {
+            entry.shoulderDeg = 0;
+            entries.push_back(entry);
+        }
+    }
+}
 
 // Records where each half-millimeter radius group starts and ends in the file.
 void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
@@ -55,7 +112,7 @@ void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
 
         // Skip lines that do not contain valid kinematic data
         // Specifically, skips the header and divider lines
-        if (!(row >> entry.r >> entry.elbowDeg >> entry.wristDeg)) {
+        if (!(row >> entry.r >> entry.elbowDeg >> entry.wristDeg >> entry.alpha)) {
             lineStart = lineEnd;
             continue;
         }
@@ -88,75 +145,8 @@ void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
     return;
 }
 
-
-/// LIKELY NOT NEEDED DUE TO NEW FUNCTION BINLOCATIONS ABOVE ///
-/*
-void Microbot::LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j) {
-   // Calculate the radius from the origin to the point (x, y)
-   double r = sqrt(x * x + y * y);
-
-   // Out-of-bounds handling
-    if (r < table.front().r) {
-        j.t[1] = 0;
-        j.t[2] = 0;
-        j.t[3] = table.front().elbowDeg;
-        j.t[4] = table.front().wristDeg;
-        j.t[5] = 0;
-        j.t[6] = j.t[3];
-        return;
-    }
-    if (r > table.back().r) {
-        j.t[1] = 0;
-        j.t[2] = 0;
-        j.t[3] = table.back().elbowDeg;
-        j.t[4] = table.back().wristDeg;
-        j.t[5] = 0;
-        j.t[6] = j.t[3];
-        return;
-    }
-
-    r = floor(r*2)/2;
-    // Find the first entry in the table with a radius greater than or equal to the target radius
-    auto it = std::lower_bound(table.begin(), table.end(), r, [](const KinematicEntry& entry, double targetR) {
-      return entry.r < targetR;
-      });
-
-   if (it != table.end()) {
-      j.t[1] = 0;
-      j.t[2] = 0;
-      j.t[3] = it->elbowDeg;
-      j.t[4] = it->wristDeg;
-      j.t[5] = 0;
-      j.t[6] = j.t[3];
-      printf("Jointspace: %f %f %f %f %f %f\n", j.t[0], j.t[1], j.t[2], j.t[3], j.t[4], j.t[5]);
-      printf("Table entry radius: %f\n", it->r);
-   }
-}
-*/
-
-// Load the kinematic table from a file into the provided vector
-// This stores the whole table in memory which we are trying to avoid (it takes up about 48 MB)
-bool Microbot::loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table) {
-    std::ifstream file(filename);
-    if (!file.is_open()) {
-        std::cerr << "Error opening file: " << filename << std::endl;
-        return false;
-    }
-    std::string headerLine, dividerLine;
-    // Skips the header and divider lines
-    std::getline(file, headerLine);
-    std::getline(file, dividerLine);
-
-    KinematicEntry entry;
-    while (file >> entry.r >> entry.elbowDeg >> entry.wristDeg) {
-        table.push_back(entry);
-    }
-
-    file.close();
-    return !table.empty();
-}
-
-void Microbot::MoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat){
+// Helper function for ForwardKinematicsMoveTo()
+void Microbot::ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat){
 	if(repeat == 1){
 		printf("Enter desired theta1, theta2, and theta3: \n t =  ");fflush(stdout);
 		scanf("%lf %lf %lf", &next.t[2], &next.t[3], &next.t[4]);
@@ -184,32 +174,33 @@ void Microbot::MoveToHelper(int speed, Jointspace &current, Jointspace &next, Re
 	delta.r[5] = (int) -(LEFT_STEPS * (delta234 + delta5))/(2*PI);
 	delta.r[6] = (int) (delta.r[3] + GRIPPER_STEPS * (delta_g));
 
-    // Track the total steps for the wrist motor
-    wrist_motor_steps += delta.r[5];
     // Check if the wrist motor can rotate enough to reach the desired position
     // and skip the move and print an error message if it can't
-    if(wrist_motor_steps > max_wrist_steps){
+    if(wrist_motor_steps + delta.r[5] < max_wrist_steps){
         SendStep(speed, delta); // Send instruction to the microbot
         current = next; // Update the current position
+
+        // Track the total steps for the wrist motor
+        wrist_motor_steps += delta.r[5];
+
+        // TEMPORARY MESSAGE UNTIL PROBLEM WITH WRIST MOTOR IS RESOLVED
+        printf("Wrist motor steps: %d\n", wrist_motor_steps);
     }
     else {
         printf("Wrist motor cannot rotate enough to reach the desired position.\n");
     }
-
-    // TEMPORARY MESSAGE UNTIL PROBLEM WITH WRIST MOTOR IS RESOLVED
-    printf("Wrist motor steps: %d\n", wrist_motor_steps);
 
 	printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
 	fflush(stdout);
 	scanf("%d", &repeat);
 }
 
-void Microbot::MoveTo(int speed, Jointspace &current){
+void Microbot::ForwardKinematicsMoveTo(int speed, Jointspace &current){
     Registerspace delta = {0};
     Jointspace next = {0};
     int repeat = 1;
     while(repeat == 1 || repeat == 2){
-    	MoveToHelper(speed, current, next, delta, repeat);
+    	ForwardKinematicsMoveToHelper(speed, current, next, delta, repeat);
     }
     printf("Program successfully exited");
 }
