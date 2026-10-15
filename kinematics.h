@@ -60,9 +60,11 @@ struct Registerspace
 
 // Kinematic table entry structure
 struct KinematicEntry {
-    double r;        // Radius (mm)
-    double elbowDeg; // Elbow angle (degrees)
-    double wristDeg; // Wrist angle (degrees)
+    double r;           // Radius (mm)
+    double elbowDeg;    // Elbow angle (degrees)
+    double wristDeg;    // Wrist angle (degrees)
+    double alpha;       // Alpha angle (degrees)
+    double shoulderDeg; // Shoulder angle (degrees)
 };
 
 // Structure to hold the bin number and the starting and ending indices of the bin
@@ -87,11 +89,13 @@ public:
     void LookupKinematics(double x, double y, const KinematicTable& table, Jointspace &j);
     int InverseKinematics(Taskspace t, Jointspace &j);
     int ForwardKinematics(Jointspace j, Taskspace &t);
-    void MoveTo(int speed, Jointspace &current);
-    void MoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat);
+    void ForwardKinematicsMoveTo(int speed, Jointspace &current);
+    void ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat);
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
     bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table);
     void BinLocations(string filename, vector<Bins>& binArray);
+    void ShoulderKinematics(double x, double y, vector<Bins>& binArray);
+    void CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
