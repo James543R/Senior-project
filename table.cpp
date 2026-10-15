@@ -15,6 +15,7 @@ struct KinematicsData {
     double r;           // Radius of arm
     double elbow_angle; // Elbow angle in degrees
     double wrist_angle; // Wrist angle in degrees
+    double alpha;       // Alpha angle in degrees
 };
 
 int main() {
@@ -33,7 +34,7 @@ int main() {
     double wrist_steps = 360.0 / WRIST_STEPS;
 
     // Pi constant
-    constexpr double PI = 3.14159265358979323846;
+    double PI = 3.14159265358979323846;
 
 
     std::ofstream file("kinematic_table.txt");
@@ -46,17 +47,18 @@ int main() {
 
 
     // Set column width and alignment
-    const int colWidth = 25;
+    int colWidth = 25;
 
     // Write Header Row
     file << std::left
          << std::setw(colWidth) << "R (mm)"
          << std::setw(colWidth) << "Elbow (deg)"
          << std::setw(colWidth) << "Wrist (deg)"
+         << std::setw(colWidth) << "Alpha (deg)"
          << "\n";
 
     // Write Divider Line
-    file << std::string(colWidth * 3, '-') << "\n";
+    file << std::string(colWidth * 4, '-') << "\n";
 
     // Link lengths
     double l1 = 177.8;
@@ -79,6 +81,9 @@ int main() {
     int i = elbow_min/elbow_steps; // Start from minimum elbow angle in steps
     int j = wrist_min/wrist_steps; // Start from minimum wrist angle in steps
 
+    // Alpha angle is the angle between the line connecting the origin to the end effector and the x-axis
+    double alpha; // Alpha angle in degrees
+
     std::vector<KinematicsData> table;
 
     table.reserve((elbow_max/elbow_steps - elbow_min/elbow_steps + 1) * (wrist_max/wrist_steps - wrist_min/wrist_steps + 1));
@@ -94,7 +99,10 @@ int main() {
             x = l3*c123+l2*c12+l1;
             y = l3*s123+l2*s12;
             r = sqrt(x*x + y*y);
-            table.push_back({r, i*elbow_steps, j*wrist_steps});
+
+            // Calculate alpha angle in degrees
+            alpha = atan2(y, x) * (180.0 / PI);
+            table.push_back({r, i*elbow_steps, j*wrist_steps, alpha});
             j++;
         }
         i++;
@@ -102,7 +110,7 @@ int main() {
     }
 
     // Sort the table by radius (r) and then by elbow angle in 0.5mm tolerances in ascending order
-    std::sort(table.begin(), table.end(), [](const KinematicsData& a, const KinematicsData& b) {
+    std::sort(table.begin(), table.end(), [](KinematicsData& a, KinematicsData& b) {
         int bin_a = floor(a.r * 2);
         int bin_b = floor(b.r * 2);
         if (bin_a != bin_b){
@@ -113,11 +121,12 @@ int main() {
 
     // Write the data to the file in degrees and millimeters
     file << std::setprecision(precision);
-    for (const auto& row : table) {
+    for (auto& row : table) {
         file << std::left
             << std::setw(colWidth) << row.r
             << std::setw(colWidth) << row.elbow_angle
             << std::setw(colWidth) << row.wrist_angle
+            << std::setw(colWidth) << row.alpha
             << "\n";
     }
 
