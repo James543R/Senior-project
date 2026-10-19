@@ -16,59 +16,30 @@ int main()
 	Jointspace j;				                 // Local variable for kinematic calculations
 	vector<KinematicEntry> matchingEntries;      // Container for matching kinematic entries
 	vector<Bins> binArray(NUM_BINS);             // Container for bin locations
-	Taskspace t;				                 // Local variable for kinematic calculations
 
 
 	int spe = 235;				// Motor speed; should not be higher than 240
-	int i = 1;
-	int out = 0;
-
-	
-	KinematicTable table;
-
-	j = {0, 0, 90, 0, 0, 0, 0}; // Home position of the robot
-	t = {0, 491, 0, 0, 0, 0}; // Home position of the robot
 
 	robot.ForwardKinematicsMoveTo(spe, j);
 
-
-	/*
+	// Stores the bin locations in the binArray vector for later use
 	robot.BinLocations(filePath, binArray);
-	// Print the bin locations for debugging purposes
-	for (int i = 0; i < NUM_BINS; ++i) {
-		cout << "Bin " << i << ": Starting offset = " << binArray[i].starting_offset
-		          << ", Ending offset = " << binArray[i].ending_offset << endl;
-	}
 
-	/*
-	Bins bin174 = binArray[174];
-	ifstream file(filePath, ios::binary);
-	file.seekg(bin174.starting_offset);
-	*/
+	// Home position of the microbot in motor steps for shoulder, elbow, and wrist respectively
+	int currentSteps[3] = {0, 0, 0};
 
-/*
-	printf("Enter desired x, y: \n Coord's =  ");fflush(stdout);
-	double x = 0;
-	double y = 0;
-	scanf("%lf %lf", &x, &y);
-	robot.ShoulderKinematics(x, y, binArray);
-*/
+	robot.ManifoldTraversel(spe, binArray, currentSteps);
 
-	/*
-	vector<KinematicEntry> bin0;
-	ifstream file(filePath, ios::binary);
-
-	Bins bin = binArray[0];
-	file.seekg(bin.starting_offset);
-
-	string line;
-	while (file && file.tellg() < bin.ending_offset && getline(file, line)) {
-		istringstream row(line);
-		KinematicEntry entry;
-		if (row >> entry.r >> entry.elbowDeg >> entry.wristDeg >> entry.alpha) {
-			bin0.push_back(entry);
-		}
-	}
-	cout << "Bin 1 contains " << bin0.size() << " rows.\n";
-	*/
+	int home = 1;
+	printf("Enter 1 to go home: \n t =  ");fflush(stdout);
+	scanf("%d", &home);
+	// Tell the microbot to return to its home position
+	Registerspace delta = {0};
+	delta.r[2] = -currentSteps[0];
+	delta.r[3] = -currentSteps[1];
+	delta.r[4] = -currentSteps[2];
+	delta.r[5] = delta.r[4];
+	robot.SendStep(spe, delta);
+	fflush(stdout);
+    printf("Program successfully exited");
 }
