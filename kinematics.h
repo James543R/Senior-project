@@ -65,6 +65,8 @@ struct KinematicEntry {
     double wristDeg;    // Wrist angle (degrees)
     double alpha;       // Alpha angle (degrees)
     double shoulderDeg; // Shoulder angle (degrees)
+
+    int motorSteps[3];  // Motor steps for shoulder, elbow, and wrist
 };
 
 // Structure to hold the bin number and the starting and ending indices of the bin
@@ -94,8 +96,10 @@ public:
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
     bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table);
     void BinLocations(string filename, vector<Bins>& binArray);
-    void ShoulderKinematics(double x, double y, vector<Bins>& binArray);
-    void CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries);
+    void ShoulderKinematics(double x, double y, vector<Bins>& binArray, vector<KinematicEntry>& binEntries);
+    void CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries, double phi);
+    void ManifoldTraversel(int speed, vector<Bins>& binArray, int currentSteps[3]);
+    void ExportManifoldCSV(string& filename, double x, double y, vector<KinematicEntry>& binEntries);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
