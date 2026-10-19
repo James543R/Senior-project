@@ -20,26 +20,27 @@ int main()
 
 	int spe = 235;				// Motor speed; should not be higher than 240
 
-	robot.ForwardKinematicsMoveTo(spe, j);
+	j = {0, 0, 90, 0, 0, 0, 0};
+	 //robot.ForwardKinematicsMoveTo(spe, j);
 
 	// Stores the bin locations in the binArray vector for later use
 	robot.BinLocations(filePath, binArray);
 
 	// Home position of the microbot in motor steps for shoulder, elbow, and wrist respectively
-	int currentSteps[3] = {0, 0, 0};
+	int currentSteps[3] = {-1768, -1040, -384};
+	int home[3] = {-1768, -1040, -384};
 
 	robot.ManifoldTraversel(spe, binArray, currentSteps);
 
-	int home = 1;
+	int r = 1;
 	printf("Enter 1 to go home: \n t =  ");fflush(stdout);
-	scanf("%d", &home);
+	scanf("%d", &r);
 	// Tell the microbot to return to its home position
 	Registerspace delta = {0};
-	delta.r[2] = -currentSteps[0];
-	delta.r[3] = -currentSteps[1];
-	delta.r[4] = -currentSteps[2];
+	delta.r[2] = home[0]-currentSteps[0];
+	delta.r[3] = home[1]-currentSteps[1];
+	delta.r[4] = home[2]-currentSteps[2];
 	delta.r[5] = delta.r[4];
 	robot.SendStep(spe, delta);
 	fflush(stdout);
-    printf("Program successfully exited");
 }
