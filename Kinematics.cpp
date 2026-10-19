@@ -9,6 +9,7 @@
 
 double shoulder_min = -18;
 double shoulder_max = 135;
+double min_yaxis = -350;
 
 const string filePath = "Kinematics/kinematic_table.txt";
 
@@ -29,6 +30,11 @@ void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, int currentS
 	printf("Enter desired x, y position: \n t =  ");fflush(stdout);
 	scanf("%lf %lf", &next.x, &next.y);
 
+	if (next.y < -350) {
+		cout << "Error: Target y position (" << next.y << ") is out of reach." << endl;
+		        return;
+	}
+
     ShoulderKinematics(next.x, next.y, binArray, binEntries);
 
     for (int i = 0; i < binEntries.size(); ++i) {
@@ -36,7 +42,7 @@ void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, int currentS
         delta.r[1] = 0;
         delta.r[2] = (int) binEntries[i].motorSteps[0] - currentSteps[0];
         delta.r[3] = (int) binEntries[i].motorSteps[1] - currentSteps[1];
-        
+
         // delta.r[4] and delta.r[5] are the same. This prevents the wrist from rotating
         delta.r[4] = (int) binEntries[i].motorSteps[2] - currentSteps[2];
         delta.r[5] = (int) delta.r[4];
@@ -70,8 +76,8 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ve
     }
 
     // Calculate the angle from the origin to the point (x, y)
-    double phi = atan2(y, x) * R2D; 
-    
+    double phi = atan2(y, x) * R2D;
+
     CollectEntriesFromBin(filePath, binArray[binIndex], binEntries, phi);
         // For debugging purposes
         for (int i = 0; i < binEntries.size(); ++i) {
@@ -83,7 +89,7 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ve
         }
     }
 
-// Collects all VALID kinematic entries from a specific bin in the kinematic table file 
+// Collects all VALID kinematic entries from a specific bin in the kinematic table file
 // and calculates the shoulder angle based on the provided phi angle.
 void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries, double phi) {
     ifstream file(filename, ios::binary);
