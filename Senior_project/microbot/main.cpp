@@ -1,51 +1,46 @@
 #include "kinematics.h"
+#include <iostream>
+#include <ostream>
+#include <cstdio>
+#include <vector>
+#include <fstream>
+#include <sstream>
+
+using namespace std;
+
+const string filePath = "Kinematics/kinematic_table.txt";
 
 int main()
 {
-	Microbot robot;				// Local variable of the microbot class
-	Registerspace delta;		// Local variable for input of motor steps
-	Jointspace j;				// Local variable for kinematic calculations
-	Taskspace t;				// Local variable for kinematic calculations
+	Microbot robot;			                   	 // Local variable of the microbot class
+	Jointspace j;				                 // Local variable for kinematic calculations
+	vector<KinematicEntry> matchingEntries;      // Container for matching kinematic entries
+	vector<Bins> binArray(NUM_BINS);             // Container for bin locations
+
 
 	int spe = 235;				// Motor speed; should not be higher than 240
-	int i = 1;
-	int out = 0;
 
-// Example; replace it with your own program
+	j = {0, 0, 90, 0, 0, 0, 0};
+	 //robot.ForwardKinematicsMoveTo(spe, j);
 
-	delta.r[7] = 0;				// Assign number of steps for each motor
-	delta.r[6] = 0;
-	delta.r[5] = 0;
-	delta.r[4] = 0;
-	delta.r[3] = 0;
-	delta.r[2] = 0;
-	delta.r[1] = -200;
+	// Stores the bin locations in the binArray vector for later use
+	robot.BinLocations(filePath, binArray);
 
-	while(i<6) {
-		out = robot.SendStep(spe, delta);	// Send instruction to the microbot
-		printf("i= %d, out= %d\n", i, out);
-		fflush(stdout);
-		i++;
-	};
+	// Home position of the microbot in motor steps for shoulder, elbow, and wrist respectively
+	int currentSteps[3] = {-1768, -1040, -384};
+	int home[3] = {-1768, -1040, -384};
 
-	printf("Enter 1000 for delta: ");fflush(stdout);
-	scanf("%d", &delta.r[1]);
+	robot.ManifoldTraversel(spe, binArray, currentSteps);
 
+	int r = 1;
+	printf("Enter 1 to go home: \n t =  ");fflush(stdout);
+	scanf("%d", &r);
+	// Tell the microbot to return to its home position
+	Registerspace delta = {0};
+	delta.r[2] = home[0]-currentSteps[0];
+	delta.r[3] = home[1]-currentSteps[1];
+	delta.r[4] = home[2]-currentSteps[2];
+	delta.r[5] = delta.r[4];
 	robot.SendStep(spe, delta);
-
-	t.x = 20; // Taskspace data to be passed in by value
-
-	printf("Input to InverseKinematics: t.x= %f\n", t.x); // Shows how to display a structured variable
 	fflush(stdout);
-
-	out = robot.InverseKinematics(t,j); // Jointspace data retrieved by reference
-
-	printf("Output from InverseKinematics: j.t[1]= %f, return= %d\n", j.t[1], out);
-	fflush(stdout);
-
-	delta.r[1] = BASE_STEPS * j.t[1];
-
-	printf("Done, hit Enter to exit: ");fflush(stdout);
-	getchar();
-	printf("Good bye.\n");
 }
