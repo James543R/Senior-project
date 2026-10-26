@@ -32,8 +32,9 @@ class CSerial {};
 #define BASE_STEPS 7072
 #define SHOULDER_STEPS 7072
 #define ELBOW_STEPS 4158
-#define RIGHT_STEPS 1536
-#define LEFT_STEPS 1536
+// The number of steps for the right and left wrist motors are the same, 
+// so we can use a single constant for both
+#define WRIST_STEPS 1536
 #define GRIPPER_STEPS 13.2
 #define BIN_RESOLUTION 0.5  // Resolution for bin locations in millimeters
 #define MIN_RADIUS 88       // Minimum radius for the kinematic table in millimeters
@@ -98,8 +99,9 @@ public:
     void BinLocations(string filename, vector<Bins>& binArray);
     void ShoulderKinematics(double x, double y, vector<Bins>& binArray, vector<KinematicEntry>& binEntries);
     void CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries, double phi);
-    void ManifoldTraversel(int speed, vector<Bins>& binArray, int currentSteps[3]);
+    void ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspace current);
     void ExportManifoldCSV(string& filename, double x, double y, vector<KinematicEntry>& binEntries);
+    void AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
