@@ -1,3 +1,4 @@
+#include "kinematics.h"
 #include <iostream>
 #include <fstream>
 #include <iomanip> // Required for formatting manipulators
@@ -6,19 +7,91 @@
 #include <algorithm>
 #include <limits>
 
-// Constants for step sizes
-#define ELBOW_STEPS 4158
-#define WRIST_STEPS 1536
-
 // Structure to hold kinematics data
 struct KinematicsData {
     double r;           // Radius of arm
     double elbow_angle; // Elbow angle in degrees
     double wrist_angle; // Wrist angle in degrees
     double alpha;       // Alpha angle in degrees
+    bool visited = false;
+    int binNumber = 0;
 };
 
+// Returns the joint distance of two given rows of kinematic data
+double JointDistance(const KinematicsData& a, const KinematicsData& b){
+    double elbowDist = a.elbow_angle - b.elbow_angle;
+    double wristDist = a.wrist_angle - b.wrist_angle;
+    return sqrt(elbowDist * elbowDist + wristDist * wristDist);
+}
+
+// Sorts each bin of the table in the correct order to traverse the manifolds
+std::vector<KinematicsData> SortByJointDistance(std::vector<KinematicsData> &table){
+    std::vector<KinematicsData> sortedTable;
+    sortedTable.reserve(table.size());
+
+    size_t i = 0;
+    while (i < table.size()){
+        int currentBin = table[i].binNumber;
+        size_t startOfBin = i;
+
+        // Finds the amount of elements in the bin
+        while (i < table.size() && table[i].binNumber == currentBin){
+            i++;
+        }
+        size_t endOfBin = i;
+
+        //size_t binSize = endOfBin - startOfBin;
+        bool remainingUnvisited = true;
+        while (remainingUnvisited){
+            int k = -1;
+            for (size_t j = startOfBin; j < endOfBin; ++j) {
+                if (!table[j].visited) {
+                    k = static_cast<int>(j);
+                    break;
+                }
+            }
+            if (k == -1){
+                remainingUnvisited = false;
+                break;
+            }
+
+            table[k].visited = true;
+            sortedTable.push_back(table[k]);
+                    
+            bool branchActive = true;
+
+            // Max change from one move to the next in degrees to stop the 
+            // table from jumping back and forth from different manifolds (degrees)
+            double max_angle_change = 5;
+
+            while (branchActive) {
+                const auto& current = sortedTable.back();
+                int smallestIndex = -1;
+                double minDistance = std::numeric_limits<double>::max();
+
+                for (size_t k = startOfBin; k < endOfBin; ++k) {
+                    if (table[k].visited) continue;
+
+                    double dist = JointDistance(current, table[k]);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        smallestIndex = static_cast<int>(k);
+                    }
+                }
+                if (smallestIndex != -1 && minDistance <= max_angle_change) {
+                    table[smallestIndex].visited = true;
+                    sortedTable.push_back(table[smallestIndex]);
+                } else {
+                    branchActive = false;
+                }
+            }
+        }
+    }
+    return sortedTable;
+}
+
 int main() {
+    // Set the precision for decimal numbers to 7 decimal places
     int precision = 7;
     
     // Angle limits for shoulder, elbow, and wrist in degrees
@@ -36,15 +109,12 @@ int main() {
     // Pi constant
     double PI = 3.14159265358979323846;
 
-
     std::ofstream file("kinematic_table.txt");
-
 
     if (!file.is_open()) {
         std::cerr << "Failed to open file." << std::endl;
         return 1;
     }
-
 
     // Set column width and alignment
     int colWidth = 25;
@@ -102,7 +172,8 @@ int main() {
 
             // Calculate alpha angle in degrees
             alpha = atan2(y, x) * (180.0 / PI);
-            table.push_back({r, i*elbow_steps, j*wrist_steps, alpha});
+            int bin = floor(r*2);
+            table.push_back({r, i*elbow_steps, j*wrist_steps, alpha, false, bin});
             j++;
         }
         i++;
@@ -110,14 +181,22 @@ int main() {
     }
 
     // Sort the table by radius (r) and then by elbow angle in 0.5mm tolerances in ascending order
-    std::sort(table.begin(), table.end(), [](KinematicsData& a, KinematicsData& b) {
+    std::sort(table.begin(), table.end(), [](const KinematicsData& a, const KinematicsData& b) {
         int bin_a = floor(a.r * 2);
         int bin_b = floor(b.r * 2);
+        // Group by bins
         if (bin_a != bin_b){
             return bin_a < bin_b;
         }
-        return a.elbow_angle < b.elbow_angle;
+        // Sort by elbow angle
+        if (a.elbow_angle != b.elbow_angle){
+            return a.elbow_angle < b.elbow_angle;
+        }
+        // Sort by wrist angle
+        return a.wrist_angle < b.wrist_angle;
     });
+
+    table = SortByJointDistance(table);
 
     // Write the data to the file in degrees and millimeters
     file << std::setprecision(precision);
