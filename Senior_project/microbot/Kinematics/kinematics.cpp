@@ -22,7 +22,7 @@ int wrist_motor_steps = 0;
 
 using namespace std;
 
-void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspace current){
+void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspace& current){
     Registerspace delta = {0};
     Taskspace next = {0};
     vector<KinematicEntry> binEntries;
@@ -53,9 +53,9 @@ void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspac
         SendStep(speed, delta);
 
         // Update the current steps to the new position
-        current.r[2] = binEntries[i].motorSteps[0];
-        current.r[3] = binEntries[i].motorSteps[1];
-        current.r[4] = binEntries[i].motorSteps[2];
+        current.r[2] += delta.r[2];
+        current.r[3] += delta.r[3];
+        current.r[4] += delta.r[4];
         current.r[5] = current.r[4];
         current.r[6] = current.r[3];
     }
@@ -82,6 +82,8 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ve
     double phi = atan2(y, x) * R2D;
 
     CollectEntriesFromBin(filePath, binArray[binIndex], binEntries, phi);
+
+    ExportManifoldCSV("Manifold.csv", x, y, binEntries);
     }
 
 // Collects all VALID kinematic entries from a specific bin in the kinematic table file
@@ -116,7 +118,7 @@ void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<Kinemati
 	        deltaSE = absShoulderAngle + absElbowAngle;
 	        deltaSEW = deltaSE + absWristAngle;
 
-            // Calculate the absolute motor steps for shoulder, elbow, and wrist from the home position respectively
+            // Calculate the absolute motor steps for shoulder, elbow, and wrist
             entry.motorSteps[0] = (int) -(SHOULDER_STEPS * absShoulderAngle)/(2*PI);
             entry.motorSteps[1] = (int) -(ELBOW_STEPS * deltaSE)/(2*PI);
             entry.motorSteps[2] = (int) -(WRIST_STEPS * deltaSEW)/(2*PI);
@@ -328,7 +330,7 @@ void Microbot::ForwardKinematicsMoveTo(int speed, Jointspace &current){
 
 // Exports the kinematic entries to a CSV file for visualization in Mathematica.
 // The CSV file will contain the following columns: EntryIndex, Radius, Alpha, ShoulderDeg, ElbowDeg, WristDeg, StepShoulder, StepElbow, StepWrist
-void Microbot::ExportManifoldCSV(string& filename, double x, double y, vector<KinematicEntry>& binEntries){
+void Microbot::ExportManifoldCSV(string filename, double x, double y, vector<KinematicEntry>& binEntries){
     ofstream outFile(filename);
     if (!outFile.is_open()) {
         cerr << "Error opening file for writing: " << filename << endl;
