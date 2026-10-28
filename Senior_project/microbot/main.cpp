@@ -22,8 +22,10 @@ int main()
 	int spe = 235;				// Motor speed; should not be higher than 240
 
 	home = {0, 0, 90, 0, 0, 0, 0};
-	 //robot.ForwardKinematicsMoveTo(spe, home);
+	robot.ForwardKinematicsMoveTo(spe, home);
 
+
+	/*
 	// Stores the bin locations in the binArray vector for later use
 	robot.BinLocations(filePath, binArray);
 
@@ -41,8 +43,9 @@ int main()
 	delta.r[2] = -1768-current.r[2];
 	delta.r[3] = -1039-current.r[3];
 	delta.r[4] = -384-current.r[4];
-	delta.r[5] = current.r[4];
-	delta.r[6] = current.r[3];
+	delta.r[5] = delta.r[4];
+	delta.r[6] = delta.r[3];
 	robot.SendStep(spe, delta);
 	fflush(stdout);
+	*/
 }
