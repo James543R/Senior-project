@@ -40,7 +40,6 @@ std::vector<KinematicsData> SortByJointDistance(std::vector<KinematicsData> &tab
         }
         size_t endOfBin = i;
 
-        //size_t binSize = endOfBin - startOfBin;
         bool remainingUnvisited = true;
         while (remainingUnvisited){
             int k = -1;
