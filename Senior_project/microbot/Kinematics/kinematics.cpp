@@ -4,8 +4,11 @@
 #include <algorithm>
 #include <iostream>
 #include <sstream>
+#include <map>
 #define D2R (PI / 180.0)
 #define R2D (180.0 / PI)
+
+constexpr double MAX_JOINT_DISTANCE = 5.0;  // Maximum allowed distance between consecutive joint configurations in degrees
 
 double shoulder_min = -18;
 double shoulder_max = 135;
@@ -22,10 +25,11 @@ int wrist_motor_steps = 0;
 
 using namespace std;
 
-void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspace& current){
+// Traverses the kinematic manifold at the desired x, y position
+void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspace& current){
     Registerspace delta = {0};
     Taskspace next = {0};
-    vector<KinematicEntry> binEntries;
+    map<int, vector<KinematicEntry>> manifolds;
 
 	printf("Enter desired x, y position: \n t =  ");fflush(stdout);
 	scanf("%lf %lf", &next.x, &next.y);
@@ -35,20 +39,32 @@ void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspac
 		        return;
 	}
 
-    ShoulderKinematics(next.x, next.y, binArray, binEntries);
+    ShoulderKinematics(next.x, next.y, binArray, manifolds);
 
-    for (int i = 0; i < binEntries.size(); ++i) {
+    // Prompt the user to choose a manifold to traverse
+    int manifoldChosen = ChooseManifold(manifolds);
+
+    double manifoldLength = 0;
+
+    // Traverse the chosen manifold
+    for (int i = 0; i < manifolds[manifoldChosen].size(); ++i) {
         // delta.r[1] is always zero. It corresponds to the base motor.
         delta.r[1] = 0;
-        delta.r[2] = (int) binEntries[i].motorSteps[0] - current.r[2];
-        delta.r[3] = (int) binEntries[i].motorSteps[1] - current.r[3];
+        delta.r[2] = (int) manifolds[manifoldChosen][i].motorSteps[0] - current.r[2];
+        delta.r[3] = (int) manifolds[manifoldChosen][i].motorSteps[1] - current.r[3];
         // delta.r[4] and delta.r[5] are the same. This prevents the wrist from rotating
-        delta.r[4] = (int) binEntries[i].motorSteps[2] - current.r[4];
+        delta.r[4] = (int) manifolds[manifoldChosen][i].motorSteps[2] - current.r[4];
         delta.r[5] = (int) delta.r[4];
         // delta.r[6] is the gripper motor, which is kept at a constant position.
         // Since delta_g doesn't change, delta.r[6] = delta.r[3].
         delta.r[6] = delta.r[3];
 
+        // Compute the joint distance between the current and previous entries in the manifold
+        // and add it to the total manifold length to be output at the end of the traversal
+        if (i != 0){
+            manifoldLength += JointDistance(manifolds[manifoldChosen][i], manifolds[manifoldChosen][i-1]);
+        }
+        
         // Send the step command to the microbot
         SendStep(speed, delta);
 
@@ -61,11 +77,26 @@ void Microbot::ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspac
     }
 
 	fflush(stdout);
-    printf("Program successfully exited");
+    printf("Program successfully exited. Total manifold distance: %f\n", manifoldLength);
+}
+
+// Prompts the user to choose a manifold to traverse and returns the chosen manifold index (zero-indexed)
+int Microbot::ChooseManifold(map<int, vector<KinematicEntry>>& manifolds) {
+    int manifoldNumber = 1;
+    int manifoldChosen = 0;
+    cout << "There are " << manifolds.size() << " manifolds. \n" << endl;
+    for (auto it = manifolds.begin(); it != manifolds.end(); ++it) {
+        cout << "Manifold " << manifoldNumber << " has " << it->second.size() << " entries:" << endl;
+        ++manifoldNumber;
+    }
+    printf("Enter the manifold number you wish to traverse: ");fflush(stdout);
+	scanf("%d", &manifoldChosen);
+    // Adjust the chosen manifold number to be zero-indexed
+    return manifoldChosen - 1;
 }
 
 // Calculates the shoulder angle based on the x and y coordinates of the end effector
-void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, vector<KinematicEntry>& binEntries) {
+void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, map<int, vector<KinematicEntry>>& manifolds) {
     // Calculate the radius from the origin to the x, y coordinates
     double r = sqrt(x * x + y * y);
 
@@ -81,14 +112,16 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ve
     // Calculate the angle from the origin to the point (x, y)
     double phi = atan2(y, x) * R2D;
 
-    CollectEntriesFromBin(filePath, binArray[binIndex], binEntries, phi);
+    // Collect the kinematic entries from the specific bin based on the calculated phi angle
+    CollectEntriesFromBin(filePath, binArray[binIndex], manifolds, phi);
 
-    ExportManifoldCSV("Manifold.csv", x, y, binEntries);
+    // Export the collected kinematic entries to a CSV file for use in Mathematica
+    ExportManifoldCSV("Manifold.csv", x, y, manifolds);
     }
 
 // Collects all VALID kinematic entries from a specific bin in the kinematic table file
 // and calculates the shoulder angle based on the provided phi angle.
-void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries, double phi) {
+void Microbot::CollectEntriesFromBin(string filename, Bins& bin, map<int, vector<KinematicEntry>>& manifolds, double phi) {
     ifstream file(filename, ios::binary);
 
     // Start reading from the starting offset of the bin
@@ -104,6 +137,8 @@ void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<Kinemati
 	double absWristAngle = 0;
 	double deltaSE = 0;
 	double deltaSEW = 0;
+
+    int manifoldIndex = 0;
 
     while (file && file.tellg() < bin.ending_offset && getline(file, line)) {
         istringstream row(line);
@@ -123,13 +158,22 @@ void Microbot::CollectEntriesFromBin(string filename, Bins& bin, vector<Kinemati
             entry.motorSteps[1] = (int) -(ELBOW_STEPS * deltaSE)/(2*PI);
             entry.motorSteps[2] = (int) -(WRIST_STEPS * deltaSEW)/(2*PI);
 
+            // Check if the entry is within the valid range for the wrist and shoulder angles
             if (max_wrist_steps >= entry.motorSteps[2] && entry.shoulderDeg >= shoulder_min && entry.shoulderDeg <= shoulder_max) {
-                entries.push_back(entry);
+                // Add the entry to the current manifold if it is valid
+                if (manifolds[manifoldIndex].empty() || JointDistance(entry, manifolds[manifoldIndex].back()) < MAX_JOINT_DISTANCE){
+                    manifolds[manifoldIndex].push_back(entry);
+                // Start the next manifold if the current one is done
+                } else {
+                    ++manifoldIndex;
+                    manifolds[manifoldIndex].push_back(entry);
+                }
             }
         }
     }
 }
 
+// Records where each half-millimeter radius group starts and ends in the file.
 void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
     FILE* file = fopen(filename.c_str(), "rb");
     char buffer[256];
@@ -330,7 +374,7 @@ void Microbot::ForwardKinematicsMoveTo(int speed, Jointspace &current){
 
 // Exports the kinematic entries to a CSV file for visualization in Mathematica.
 // The CSV file will contain the following columns: EntryIndex, Radius, Alpha, ShoulderDeg, ElbowDeg, WristDeg, StepShoulder, StepElbow, StepWrist
-void Microbot::ExportManifoldCSV(string filename, double x, double y, vector<KinematicEntry>& binEntries){
+void Microbot::ExportManifoldCSV(string filename, double x, double y, map<int, vector<KinematicEntry>>& manifolds){
     ofstream outFile(filename);
     if (!outFile.is_open()) {
         cerr << "Error opening file for writing: " << filename << endl;
@@ -339,7 +383,8 @@ void Microbot::ExportManifoldCSV(string filename, double x, double y, vector<Kin
     outFile << "EntryIndex,Radius,Alpha,ShoulderDeg,ElbowDeg,WristDeg,StepShoulder,StepElbow,StepWrist\n";
 
     int entryIndex = 0;
-    for (KinematicEntry& entry : binEntries) {
+    for (auto& manifold : manifolds) {
+        for (KinematicEntry& entry : manifold.second) {
         outFile << entryIndex << ","
                 << entry.r << ","
                 << entry.alpha << ","
@@ -351,5 +396,7 @@ void Microbot::ExportManifoldCSV(string filename, double x, double y, vector<Kin
                 << entry.motorSteps[2] << "\n";
 
                 entryIndex++;
+        }
     }
+    outFile.close();
 }
