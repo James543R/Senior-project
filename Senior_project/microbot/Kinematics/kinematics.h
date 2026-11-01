@@ -19,6 +19,7 @@
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include <map>
 #if __has_include("Serial.h")
 #include "Serial.h"
 #elif __has_include(<Serial.h>)
@@ -77,6 +78,14 @@ struct Bins {
 	streamoff ending_offset;    // Byte offset immediately after the last entry
 };
 
+// Returns the joint distance of two given rows of kinematic data
+double JointDistance(const KinematicEntry& a, const KinematicEntry& b){
+    double elbowDist = a.elbowDeg - b.elbowDeg;
+    double wristDist = a.wristDeg - b.wristDeg;
+    double shoulderDist = a.shoulderDeg - b.shoulderDeg;
+    return sqrt(elbowDist * elbowDist + wristDist * wristDist + shoulderDist * shoulderDist);
+}
+
 using KinematicTable = vector<KinematicEntry>;
 
 class Microbot
@@ -97,11 +106,12 @@ public:
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
     bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table);
     void BinLocations(string filename, vector<Bins>& binArray);
-    void ShoulderKinematics(double x, double y, vector<Bins>& binArray, vector<KinematicEntry>& binEntries);
-    void CollectEntriesFromBin(string filename, Bins& bin, vector<KinematicEntry>& entries, double phi);
-    void ManifoldTraversel(int speed, vector<Bins>& binArray, Registerspace& current);
-    void ExportManifoldCSV(string filename, double x, double y, vector<KinematicEntry>& binEntries);
+    void ShoulderKinematics(double x, double y, vector<Bins>& binArray, map<int, vector<KinematicEntry>>& manifolds);
+    void CollectEntriesFromBin(string filename, Bins& bin, map<int, vector<KinematicEntry>>& manifolds, double phi);
+    void ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspace& current);
+    void ExportManifoldCSV(string filename, double x, double y, map<int, vector<KinematicEntry>>& manifolds);
     void AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps);
+    int ChooseManifold(map<int, vector<KinematicEntry>>& manifolds);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
