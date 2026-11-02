@@ -78,14 +78,6 @@ struct Bins {
 	streamoff ending_offset;    // Byte offset immediately after the last entry
 };
 
-// Returns the joint distance of two given rows of kinematic data
-double JointDistance(const KinematicEntry& a, const KinematicEntry& b){
-    double elbowDist = a.elbowDeg - b.elbowDeg;
-    double wristDist = a.wristDeg - b.wristDeg;
-    double shoulderDist = a.shoulderDeg - b.shoulderDeg;
-    return sqrt(elbowDist * elbowDist + wristDist * wristDist + shoulderDist * shoulderDist);
-}
-
 using KinematicTable = vector<KinematicEntry>;
 
 class Microbot
