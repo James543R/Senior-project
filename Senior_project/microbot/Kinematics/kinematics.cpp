@@ -25,6 +25,14 @@ int wrist_motor_steps = 0;
 
 using namespace std;
 
+// Returns the joint distance of two given rows of kinematic data
+double JointDistance(const KinematicEntry& a, const KinematicEntry& b){
+    double elbowDist = a.elbowDeg - b.elbowDeg;
+    double wristDist = a.wristDeg - b.wristDeg;
+    double shoulderDist = a.shoulderDeg - b.shoulderDeg;
+    return sqrt(elbowDist * elbowDist + wristDist * wristDist + shoulderDist * shoulderDist);
+}
+
 // Traverses the kinematic manifold at the desired x, y position
 void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspace& current){
     Registerspace delta = {0};
@@ -47,7 +55,7 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
     double manifoldLength = 0;
 
     // Traverse the chosen manifold
-    for (int i = 0; i < manifolds[manifoldChosen].size(); ++i) {
+    for (int i = 0; i < manifolds[manifoldChosen].size(); i+=5) {
         // delta.r[1] is always zero. It corresponds to the base motor.
         delta.r[1] = 0;
         delta.r[2] = (int) manifolds[manifoldChosen][i].motorSteps[0] - current.r[2];
@@ -64,7 +72,7 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
         if (i != 0){
             manifoldLength += JointDistance(manifolds[manifoldChosen][i], manifolds[manifoldChosen][i-1]);
         }
-        
+
         // Send the step command to the microbot
         SendStep(speed, delta);
 
@@ -84,9 +92,21 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
 int Microbot::ChooseManifold(map<int, vector<KinematicEntry>>& manifolds) {
     int manifoldNumber = 1;
     int manifoldChosen = 0;
-    cout << "There are " << manifolds.size() << " manifolds. \n" << endl;
+    cout << "There are " << manifolds.size() << " manifolds." << endl;
     for (auto it = manifolds.begin(); it != manifolds.end(); ++it) {
-        cout << "Manifold " << manifoldNumber << " has " << it->second.size() << " entries:" << endl;
+    	const auto& currentBranch = it->second;
+
+    	// Compare first and last rows joint distance to decide if the manifold is a loop or string
+    	double closureDistance = JointDistance(currentBranch.front(), currentBranch.back());
+
+    	string type;
+    	if (closureDistance <= 1){
+    		type = "loop";
+    	}
+    	else {
+    		type = "string";
+    	}
+        cout << "Manifold " << manifoldNumber << " has " << it->second.size() << " entries: " << type << endl;
         ++manifoldNumber;
     }
     printf("Enter the manifold number you wish to traverse: ");fflush(stdout);
@@ -164,7 +184,8 @@ void Microbot::CollectEntriesFromBin(string filename, Bins& bin, map<int, vector
                 if (manifolds[manifoldIndex].empty() || JointDistance(entry, manifolds[manifoldIndex].back()) < MAX_JOINT_DISTANCE){
                     manifolds[manifoldIndex].push_back(entry);
                 // Start the next manifold if the current one is done
-                } else {
+                }
+                else {
                     ++manifoldIndex;
                     manifolds[manifoldIndex].push_back(entry);
                 }
