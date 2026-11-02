@@ -45,6 +45,9 @@ int main()
 	delta.r[4] = homeSteps.r[4]-current.r[4];
 	delta.r[5] = delta.r[4];
 	delta.r[6] = delta.r[3];
+
+	printf("%d \n %d \n %d \n", current.r[2], current.r[3], current.r[4]);
+
 	robot.SendStep(spe, delta);
 	fflush(stdout);
 }
