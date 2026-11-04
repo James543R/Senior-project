@@ -9,6 +9,7 @@
 #define R2D (180.0 / PI)
 
 constexpr double MAX_JOINT_DISTANCE = 5.0;  // Maximum allowed distance between consecutive joint configurations in degrees
+constexpr int TRAVERSAL_STEP = 5;           // The number of moves skipped every time the robot moves
 
 double shoulder_min = -18;
 double shoulder_max = 135;
@@ -33,6 +34,34 @@ double JointDistance(const KinematicEntry& a, const KinematicEntry& b){
     return sqrt(elbowDist * elbowDist + wristDist * wristDist + shoulderDist * shoulderDist);
 }
 
+void Microbot::NormalizeManifoldPath(vector<KinematicEntry>& manifold) {
+    if (manifold.size() < 2) return;
+
+    // 1. Determine if this manifold is a Loop or a String
+    double closureDist = JointDistance(manifold.front(), manifold.back());
+    bool isLoop = (closureDist <= 8.0 && manifold.size() > 100);
+
+    if (isLoop) {
+        // --- LOOP LOGIC ---
+        // Find entry with the minimum elbow angle
+        auto minElbowIt = std::min_element(manifold.begin(), manifold.end(),
+            [](const KinematicEntry& a, const KinematicEntry& b) {
+                return a.elbowDeg < b.elbowDeg;
+            });
+
+        // Rotate vector so min elbow entry is index 0
+        std::rotate(manifold.begin(), minElbowIt, manifold.end());
+
+    } else {
+        // --- STRING LOGIC ---
+        // For an open string, ensure it starts at the smaller elbow boundary
+        // and sweeps continuously to the larger elbow boundary.
+        if (manifold.front().elbowDeg > manifold.back().elbowDeg) {
+            std::reverse(manifold.begin(), manifold.end());
+        }
+    }
+}
+
 // Traverses the kinematic manifold at the desired x, y position
 void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspace& current){
     Registerspace delta = {0};
@@ -55,7 +84,7 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
     double manifoldLength = 0;
 
     // Traverse the chosen manifold
-    for (int i = 0; i < manifolds[manifoldChosen].size(); i+=5) {
+    for (int i = 0; i < manifolds[manifoldChosen].size(); i += TRAVERSAL_STEP) {
         // delta.r[1] is always zero. It corresponds to the base motor.
         delta.r[1] = 0;
         delta.r[2] = (int) manifolds[manifoldChosen][i].motorSteps[0] - current.r[2];
@@ -100,13 +129,14 @@ int Microbot::ChooseManifold(map<int, vector<KinematicEntry>>& manifolds) {
     	double closureDistance = JointDistance(currentBranch.front(), currentBranch.back());
 
     	string type;
-    	if (closureDistance <= 1){
+    	if (closureDistance <= 3){
     		type = "loop";
     	}
     	else {
     		type = "string";
     	}
-        cout << "Manifold " << manifoldNumber << " has " << it->second.size() << " entries: " << type << endl;
+        cout << "Manifold " << manifoldNumber << " has " << currentBranch.size() << " entries: " << type <<
+        " (Closure Dist: " << closureDistance << " deg)" << endl;
         ++manifoldNumber;
     }
     printf("Enter the manifold number you wish to traverse: ");fflush(stdout);
@@ -140,58 +170,119 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ma
     }
 
 // Collects all VALID kinematic entries from a specific bin in the kinematic table file
-// and calculates the shoulder angle based on the provided phi angle.
+// and dynamically assigns them to continuous manifolds based on joint distance.
 void Microbot::CollectEntriesFromBin(string filename, Bins& bin, map<int, vector<KinematicEntry>>& manifolds, double phi) {
     ifstream file(filename, ios::binary);
 
     // Start reading from the starting offset of the bin
     file.seekg(bin.starting_offset);
 
-    // Read lines until reaching the ending offset of the bin
     string line;
     KinematicEntry entry;
 
-    // Variables to hold absolute angles and deltas for calculations
     double absShoulderAngle = 0;
-	double absElbowAngle = 0;
-	double absWristAngle = 0;
-	double deltaSE = 0;
-	double deltaSEW = 0;
+    double absElbowAngle = 0;
+    double absWristAngle = 0;
+    double deltaSE = 0;
+    double deltaSEW = 0;
 
-    int manifoldIndex = 0;
+    int nextManifoldIndex = 0;
 
     while (file && file.tellg() < bin.ending_offset && getline(file, line)) {
         istringstream row(line);
         if (row >> entry.r >> entry.elbowDeg >> entry.wristDeg >> entry.alpha) {
 
-            // Calculate the shoulder angle based on the kinematic equations
+            // Calculate the shoulder angle based on kinematic equations
             entry.shoulderDeg = phi - entry.alpha;
 
             absShoulderAngle = (entry.shoulderDeg) * D2R;
-	        absElbowAngle = (entry.elbowDeg) * D2R;
-	        absWristAngle = (entry.wristDeg) * D2R;
-	        deltaSE = absShoulderAngle + absElbowAngle;
-	        deltaSEW = deltaSE + absWristAngle;
+            absElbowAngle = (entry.elbowDeg) * D2R;
+            absWristAngle = (entry.wristDeg) * D2R;
+            deltaSE = absShoulderAngle + absElbowAngle;
+            deltaSEW = deltaSE + absWristAngle;
 
-            // Calculate the absolute motor steps for shoulder, elbow, and wrist
-            entry.motorSteps[0] = (int) -(SHOULDER_STEPS * absShoulderAngle)/(2*PI);
-            entry.motorSteps[1] = (int) -(ELBOW_STEPS * deltaSE)/(2*PI);
-            entry.motorSteps[2] = (int) -(WRIST_STEPS * deltaSEW)/(2*PI);
+            // Calculate absolute motor steps
+            entry.motorSteps[0] = (int) -(SHOULDER_STEPS * absShoulderAngle) / (2 * PI);
+            entry.motorSteps[1] = (int) -(ELBOW_STEPS * deltaSE) / (2 * PI);
+            entry.motorSteps[2] = (int) -(WRIST_STEPS * deltaSEW) / (2 * PI);
 
-            // Check if the entry is within the valid range for the wrist and shoulder angles
-            if (max_wrist_steps >= entry.motorSteps[2] && entry.shoulderDeg >= shoulder_min && entry.shoulderDeg <= shoulder_max) {
-                // Add the entry to the current manifold if it is valid
-                if (manifolds[manifoldIndex].empty() || JointDistance(entry, manifolds[manifoldIndex].back()) < MAX_JOINT_DISTANCE){
-                    manifolds[manifoldIndex].push_back(entry);
-                // Start the next manifold if the current one is done
+            // Validate motor steps and joint limits
+            bool isValid = (max_wrist_steps >= entry.motorSteps[2]) && (entry.shoulderDeg >= shoulder_min) && (entry.shoulderDeg <= shoulder_max);
+
+            if (isValid) {
+                bool matched = false;
+
+                // Search across all existing manifolds to see if this entry connects to any existing branch
+                for (auto& pair : manifolds) {
+                    auto& branch = pair.second; // 'branch' is the vector<KinematicEntry>
+
+                    // Check if entry belongs at the END of this manifold
+                    if (JointDistance(entry, branch.back()) < 8.0) {
+                        branch.push_back(entry);
+                        matched = true;
+                        break;
+                    }
+                    // Check if entry belongs at the FRONT of this manifold
+                    else if (JointDistance(entry, branch.front()) < 8.0) {
+                        branch.insert(branch.begin(), entry);
+                        matched = true;
+                        break;
+                    }
                 }
-                else {
-                    ++manifoldIndex;
-                    manifolds[manifoldIndex].push_back(entry);
+
+                // If no matching branch was found, start a brand new manifold branch
+                if (!matched) {
+                    manifolds[nextManifoldIndex++].push_back(entry);
                 }
             }
         }
     }
+    // Post-process: Merge existing manifolds that touch each other at their ends
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        for (auto it1 = manifolds.begin(); it1 != manifolds.end(); ++it1) {
+            for (auto it2 = std::next(it1); it2 != manifolds.end(); ) {
+                auto& m1 = it1->second;
+                auto& m2 = it2->second;
+
+                // Check if end of m1 connects to start of m2
+                if (JointDistance(m1.back(), m2.front()) < 8.0) {
+                    m1.insert(m1.end(), m2.begin(), m2.end());
+                    it2 = manifolds.erase(it2);
+                    merged = true;
+                }
+                // Check if end of m1 connects to end of m2 (append in reverse)
+                else if (JointDistance(m1.back(), m2.back()) < 8.0) {
+                    m1.insert(m1.end(), m2.rbegin(), m2.rend());
+                    it2 = manifolds.erase(it2);
+                    merged = true;
+                }
+                // Check if start of m1 connects to start of m2 (prepend in reverse)
+                else if (JointDistance(m1.front(), m2.front()) < 8.0) {
+                    m1.insert(m1.begin(), m2.rbegin(), m2.rend());
+                    it2 = manifolds.erase(it2);
+                    merged = true;
+                }
+                else {
+                    ++it2;
+                }
+            }
+        }
+    }
+
+    // Re-index map keys and filter out noise
+        map<int, vector<KinematicEntry>> reindexedManifolds;
+        int newIndex = 0;
+        for (auto& pair : manifolds) {
+            if (pair.second.size() >= 20) {
+                // Apply normalization based on whether it's a loop or a string
+                NormalizeManifoldPath(pair.second);
+
+                reindexedManifolds[newIndex++] = std::move(pair.second);
+            }
+        }
+        manifolds = std::move(reindexedManifolds);
 }
 
 // Records where each half-millimeter radius group starts and ends in the file.
