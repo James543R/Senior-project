@@ -104,6 +104,7 @@ public:
     void ExportManifoldCSV(string filename, double x, double y, map<int, vector<KinematicEntry>>& manifolds);
     void AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps);
     int ChooseManifold(map<int, vector<KinematicEntry>>& manifolds);
+    void NormalizeManifoldPath(vector<KinematicEntry>& manifold);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
