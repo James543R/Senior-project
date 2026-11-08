@@ -11,10 +11,6 @@
 constexpr double MAX_JOINT_DISTANCE = 5.0;  // Maximum allowed distance between consecutive joint configurations in degrees
 constexpr int TRAVERSAL_STEP = 5;           // The number of moves skipped every time the robot moves
 
-double shoulder_min = -18;
-double shoulder_max = 135;
-double min_yaxis = -350;
-
 const string filePath = "Kinematics/kinematic_table.txt";
 
 // The max amount of motor steps before the wrist starts to rotate
@@ -34,6 +30,66 @@ double JointDistance(const KinematicEntry& a, const KinematicEntry& b){
     return sqrt(elbowDist * elbowDist + wristDist * wristDist + shoulderDist * shoulderDist);
 }
 
+// Maps the workspace of the microbot by moving through the extreme joint configurations
+void Microbot::MapWorkspace(){
+    int speed = 235;
+    Jointspace current = {90, 0, 0};
+    Jointspace next = {shoulder_min, 0, 0};
+    Registerspace delta = {0};
+
+    // Move to the minimum of all of the joint angles
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, elbow_min, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, elbow_min, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+
+    // Then move the shoulder and wrist to their maximum positions
+    next = {shoulder_max, elbow_min, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_max, elbow_min, wrist_max};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+
+    // Go back to the straight arm position
+    next = {shoulder_max, elbow_min, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, elbow_min, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, elbow_min, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {90, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+
+    // Move to the maximum of all of the joint angles
+    next = {shoulder_max, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_max, elbow_max, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_max, elbow_max, wrist_max};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+
+    // Then move the shoulder and wrist back to their minimum positions
+    next = {shoulder_max, elbow_max, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, elbow_max, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+
+    // Move back to the home position
+    next = {shoulder_max, elbow_max, wrist_min};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_max, elbow_max, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_max, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {shoulder_min, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+    next = {90, 0, 0};
+    ForwardKinematicsMoveToHelper(speed, current, next, delta);
+}
+
+// EXPERIMENTAL CODE
 void Microbot::NormalizeManifoldPath(vector<KinematicEntry>& manifold) {
     if (manifold.size() < 2) return;
 
@@ -414,16 +470,7 @@ void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
 
 
 // Helper function for ForwardKinematicsMoveTo()
-void Microbot::ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat){
-	if(repeat == 1){
-		printf("Enter desired theta1, theta2, and theta3: \n t =  ");fflush(stdout);
-		scanf("%lf %lf %lf", &next.t[2], &next.t[3], &next.t[4]);
-	    }
-	else if(repeat == 2){
-		next.t[2] = 90;
-	    next.t[3] = 0;
-	    next.t[4] = 0;
-	    }
+void Microbot::ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta){
 	// Calculate the differences in joint angles
 	// Delta 1, 5, and g will always be zero for this implementation
 	double delta1 = 0;
@@ -457,10 +504,6 @@ void Microbot::ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Joi
     else {
         printf("Wrist motor cannot rotate enough to reach the desired position.\n");
     }
-
-	printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
-	fflush(stdout);
-	scanf("%d", &repeat);
 }
 
 // Function to convert joint angles to motor steps
@@ -479,7 +522,19 @@ void Microbot::ForwardKinematicsMoveTo(int speed, Jointspace &current){
     Jointspace next = {0};
     int repeat = 1;
     while(repeat == 1 || repeat == 2){
-    	ForwardKinematicsMoveToHelper(speed, current, next, delta, repeat);
+        if(repeat == 1){
+            printf("Enter desired theta1, theta2, and theta3: \n t =  ");fflush(stdout);
+            scanf("%lf %lf %lf", &next.t[2], &next.t[3], &next.t[4]);
+	    }
+	    else if(repeat == 2){
+            next.t[2] = 90;
+            next.t[3] = 0;
+            next.t[4] = 0;
+	    }
+    	ForwardKinematicsMoveToHelper(speed, current, next, delta);
+        printf("Enter 1 to continue, 0 to exit, or 2 to go home: ");
+        fflush(stdout);
+        scanf("%d", &repeat);
     }
     printf("Program successfully exited");
 }
