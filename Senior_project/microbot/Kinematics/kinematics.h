@@ -42,6 +42,14 @@ class CSerial {};
 #define MAX_RADIUS 491.1    // Maximum radius for the kinematic table in millimeters
 #define NUM_BINS ceil((MAX_RADIUS - MIN_RADIUS) / BIN_RESOLUTION)  // Number of bins for the bin locations
 
+double shoulder_min = -18;
+double shoulder_max = 135;
+double elbow_min = -150.0;
+double elbow_max = 65.0;
+double wrist_min = -65.0;
+double wrist_max = 105.0;
+double min_yaxis = -350;
+
 using namespace std;
 
 constexpr double PI = 3.14159265358979323846;
@@ -94,7 +102,7 @@ public:
     int InverseKinematics(Taskspace t, Jointspace &j);
     int ForwardKinematics(Jointspace j, Taskspace &t);
     void ForwardKinematicsMoveTo(int speed, Jointspace &current);
-    void ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta, int &repeat);
+    void ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta);
     void RedundantSolutions(const KinematicTable& table, double targetR, std::vector<KinematicEntry>& solutions);
     bool loadKinematicTable(const std::string& filename, std::vector<KinematicEntry>& table);
     void BinLocations(string filename, vector<Bins>& binArray);
@@ -105,6 +113,7 @@ public:
     void AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps);
     int ChooseManifold(map<int, vector<KinematicEntry>>& manifolds);
     void NormalizeManifoldPath(vector<KinematicEntry>& manifold);
+    void MapWorkspace();
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
