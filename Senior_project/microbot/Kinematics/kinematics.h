@@ -177,8 +177,8 @@ public:
     void ExportManifoldCSV(string filename, double x, double y, map<int, vector<KinematicEntry>>& manifolds);
     void AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps);
     int ChooseManifold(map<int, vector<KinematicEntry>>& manifolds);
-    void NormalizeManifoldPath(vector<KinematicEntry>& manifold);
     void MapWorkspace(int speed = 200);
+    void ExportFullLoopCSV(string filename, double x, double y);
 
     // written in interface.cpp
     int SendStep(int speed, Registerspace delta);
