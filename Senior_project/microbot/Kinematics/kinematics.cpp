@@ -2,6 +2,7 @@
 #include <fstream>
 #include <vector>
 #include <array>
+#include <iomanip>
 #include <functional>
 #include <algorithm>
 #include <iostream>
@@ -78,7 +79,7 @@ static bool PoseFromTip(double x, double y, double phiDeg, WsConfig& out, int be
 // Where the tip is for these joint angles (degrees)
 static void TipOf(const WsConfig& c, double& x, double& y) {
     double a = c.sh * D2R;
-    double b = (c.sh + c.e) * D2R; 
+    double b = (c.sh + c.e) * D2R;
     double h = (c.sh + c.e + c.w) * D2R;
     x = LINK1 * cos(a) + LINK2 * cos(b) + LINK3 * cos(h);
     y = LINK1 * sin(a) + LINK2 * sin(b) + LINK3 * sin(h);
@@ -120,12 +121,12 @@ void Microbot::MapWorkspace(int speed){
     };
     double qe, qw;
     for (int guard = 0; guard < 4; ++guard) {
-        angles(qe, qw); 
+        angles(qe, qw);
         if (qe > elbow_max) {
-            ++s1; 
+            ++s1;
         } else if (qe < elbow_min) {
-            --s1; 
-        } else break; 
+            --s1;
+        } else break;
     }
     // (fewer elbow steps = larger angle, because motor steps count the other way)
     for (int guard = 0; guard < 4; ++guard) { angles(qe, qw); if (qw > wrist_max) ++s2; else if (qw < wrist_min) --s2; else break; }
@@ -284,35 +285,6 @@ void Microbot::MapWorkspace(int speed){
  SendRead(&actual);          // prints the step counts the controller itself reports, to compare with the tracked ones
 }
 
-// EXPERIMENTAL CODE
-void Microbot::NormalizeManifoldPath(vector<KinematicEntry>& manifold) {
- if (manifold.size() < 2) return;
-
- // 1. Determine if this manifold is a Loop or a String
- double closureDist = JointDistance(manifold.front(), manifold.back());
- bool isLoop = (closureDist <= 8.0 && manifold.size() > 100);
-
- if (isLoop) {
- // --- LOOP LOGIC ---
- // Find entry with the minimum elbow angle
- auto minElbowIt = std::min_element(manifold.begin(), manifold.end(),
- [](const KinematicEntry& a, const KinematicEntry& b) {
- return a.elbowDeg < b.elbowDeg;
- });
-
- // Rotate vector so min elbow entry is index 0
- std::rotate(manifold.begin(), minElbowIt, manifold.end());
-
- } else {
- // --- STRING LOGIC ---
- // For an open string, ensure it starts at the smaller elbow boundary
- // and sweeps continuously to the larger elbow boundary.
- if (manifold.front().elbowDeg > manifold.back().elbowDeg) {
- std::reverse(manifold.begin(), manifold.end());
- }
- }
-}
-
 // Orients the chosen manifold so the traversal starts at the entry closest to where the arm is now.
 // A loop is rotated to start there and closed by repeating its first entry at the end;
 // a string is reversed if its far end is the closer one.
@@ -338,124 +310,109 @@ static void OrientManifold(vector<KinematicEntry>& manifold, const Registerspace
 
 // Traverses the kinematic manifold at the desired x, y position
 void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspace& current){
- Registerspace delta = {0};
- Taskspace next = {0};
- map<int, vector<KinematicEntry>> manifolds;
+	 Registerspace delta = {0};
+	 Taskspace next = {0};
+	 map<int, vector<KinematicEntry>> manifolds;
 
-	printf("Enter desired x, y position: \n t = ");fflush(stdout);
-	scanf("%lf %lf", &next.x, &next.y);
+		printf("Enter desired x, y position: \n t = ");fflush(stdout);
+		scanf("%lf %lf", &next.x, &next.y);
 
-	if (next.y < min_yaxis) {
-	cout << "Error: Target y position (" << next.y << ") is out of reach." << endl;
-	return;
-	}
+		if (next.y < min_yaxis) {
+			cout << "Error: Target y position (" << next.y << ") is out of reach." << endl;
+			return;
+		}
 
- ShoulderKinematics(next.x, next.y, binArray, manifolds);
+	 ShoulderKinematics(next.x, next.y, binArray, manifolds);
 
- // Prompt the user to choose a manifold to traverse
- int manifoldChosen = ChooseManifold(manifolds);
- if (manifoldChosen < 0) {
- cout << "No reachable manifold at (" << next.x << ", " << next.y << ")." << endl;
- return;
- }
- OrientManifold(manifolds[manifoldChosen], current);
+	 // Prompt the user to choose a manifold to traverse
+	 int manifoldChosen = ChooseManifold(manifolds);
+	 if (manifoldChosen < 0) {
+		 cout << "No reachable manifold at (" << next.x << ", " << next.y << ")." << endl;
+		 return;
+	 }
+	 OrientManifold(manifolds[manifoldChosen], current);
 
- double manifoldLength = 0;
+	 double manifoldLength = 0;
+	 int movesCompleted = 0;
+	 // Traverse the chosen manifold
+	 for (int i = 0; i < manifolds[manifoldChosen].size(); i += TRAVERSAL_STEP) {
+		 // delta.r[1] is always zero. It corresponds to the base motor.
+		 delta.r[1] = 0;
+		 delta.r[2] = (int) manifolds[manifoldChosen][i].motorSteps[0] - current.r[2];
+		 delta.r[3] = (int) manifolds[manifoldChosen][i].motorSteps[1] - current.r[3];
+		 // delta.r[4] and delta.r[5] are the same. This prevents the wrist from rotating
+		 delta.r[4] = (int) manifolds[manifoldChosen][i].motorSteps[2] - current.r[4];
+		 delta.r[5] = (int) delta.r[4];
+		 // delta.r[6] is the gripper motor, which is kept at a constant position.
+		 // Since delta_g doesn't change, delta.r[6] = delta.r[3].
+		 delta.r[6] = delta.r[3];
 
- // Calibration pauses: with CALIBRATION_PAUSES defined, the arm stops at evenly spaced entries so the real tip
- // position can be read against a ruler. Each stop prints the commanded angles in the format calfit.py expects.
- vector<int> pauseAt;
-#ifdef CALIBRATION_PAUSES
- {
- const int pauses = 6;
- int last = ((int) manifolds[manifoldChosen].size() - 1) / TRAVERSAL_STEP * TRAVERSAL_STEP;
- for (int k = 0; k < pauses; ++k) pauseAt.push_back(((last * k) / (pauses - 1)) / TRAVERSAL_STEP * TRAVERSAL_STEP);
- }
-#endif
+		 // Compute the joint distance between the current and previous entries in the manifold
+		 // and add it to the total manifold length to be output at the end of the traversal
+		 // (measured against the entry the arm actually came from, TRAVERSAL_STEP entries back)
+		 if (i != 0){
+			 manifoldLength += JointDistance(manifolds[manifoldChosen][i], manifolds[manifoldChosen][i - TRAVERSAL_STEP]);
+		 }
 
- // Traverse the chosen manifold
- for (int i = 0; i < manifolds[manifoldChosen].size(); i += TRAVERSAL_STEP) {
- // delta.r[1] is always zero. It corresponds to the base motor.
- delta.r[1] = 0;
- delta.r[2] = (int) manifolds[manifoldChosen][i].motorSteps[0] - current.r[2];
- delta.r[3] = (int) manifolds[manifoldChosen][i].motorSteps[1] - current.r[3];
- // delta.r[4] and delta.r[5] are the same. This prevents the wrist from rotating
- delta.r[4] = (int) manifolds[manifoldChosen][i].motorSteps[2] - current.r[4];
- delta.r[5] = (int) delta.r[4];
- // delta.r[6] is the gripper motor, which is kept at a constant position.
- // Since delta_g doesn't change, delta.r[6] = delta.r[3].
- delta.r[6] = delta.r[3];
+		 // Send the step command to the microbot
+		 SendStep(speed, delta);
+		 movesCompleted++;
 
- // Compute the joint distance between the current and previous entries in the manifold
- // and add it to the total manifold length to be output at the end of the traversal
- // (measured against the entry the arm actually came from, TRAVERSAL_STEP entries back)
- if (i != 0){
- manifoldLength += JointDistance(manifolds[manifoldChosen][i], manifolds[manifoldChosen][i - TRAVERSAL_STEP]);
- }
-
- // Send the step command to the microbot
- SendStep(speed, delta);
-
- // Update the current steps to the new position
- current.r[2] += delta.r[2];
- current.r[3] += delta.r[3];
- current.r[4] += delta.r[4];
- current.r[5] = current.r[4];
- current.r[6] = current.r[3];
-
- if (std::find(pauseAt.begin(), pauseAt.end(), i) != pauseAt.end()) {
- const KinematicEntry& k = manifolds[manifoldChosen][i];
- printf("CAL %.4f %.4f %.4f %.2f %.2f   <- measure the tip, add dx dy (mm), then press Enter\n",
- k.shoulderDeg, k.elbowDeg, k.wristDeg, next.x, next.y);
- fflush(stdout);
- scanf("%*[^\n]"); getchar(); // wait for Enter
- }
+		 // Update the current steps to the new position
+		 current.r[2] += delta.r[2];
+		 current.r[3] += delta.r[3];
+		 current.r[4] += delta.r[4];
+		 current.r[5] = current.r[4];
+		 current.r[6] = current.r[3];
  }
 
 	fflush(stdout);
- printf("Program successfully exited. Total manifold distance: %f\n", manifoldLength);
+	printf("Total manifold distance: %f\n"
+			"Number of moves completed: %d\n"
+			"Program successfully exited. \n",
+			manifoldLength, movesCompleted);
 }
 
 // Prompts the user to choose a manifold to traverse and returns the chosen manifold key (zero-indexed),
 // or -1 if there is nothing to choose
 int Microbot::ChooseManifold(map<int, vector<KinematicEntry>>& manifolds) {
- cout << "There are " << manifolds.size() << " manifolds." << endl;
- if (manifolds.empty()) return -1;
+	 cout << "There are " << manifolds.size() << " manifolds." << endl;
+	 if (manifolds.empty()) return -1;
 
- int manifoldNumber = 1;
- for (auto it = manifolds.begin(); it != manifolds.end(); ++it) {
- const auto& currentBranch = it->second;
- // The table marks whether a manifold is a complete loop or an open string
- string type = currentBranch.front().isLoop ? "loop" : "string";
- cout << "Manifold " << manifoldNumber << " has " << currentBranch.size() << " entries: " << type << endl;
- ++manifoldNumber;
- }
+	 int manifoldNumber = 1;
+	 for (auto it = manifolds.begin(); it != manifolds.end(); ++it) {
+		 const auto& currentBranch = it->second;
+		 // The table marks whether a manifold is a complete loop or an open string
+		 string type = currentBranch.front().isLoop ? "loop" : "string";
+		 cout << "Manifold " << manifoldNumber << " has " << currentBranch.size() << " entries: " << type << endl;
+		 ++manifoldNumber;
+	 }
 
- int manifoldChosen = 0;
- while (true) {
- printf("Enter the manifold number you wish to traverse: ");fflush(stdout);
- int scanned = scanf("%d", &manifoldChosen);
- if (scanned == EOF) return -1;
- if (scanned == 1 && manifoldChosen >= 1 && manifoldChosen <= (int) manifolds.size()) break;
- scanf("%*[^\n]"); // discard a bad line and ask again
- cout << "Please enter a number from 1 to " << manifolds.size() << "." << endl;
- }
- // Adjust the chosen manifold number to be zero-indexed
- return manifoldChosen - 1;
+	 int manifoldChosen = 0;
+	 while (true) {
+		 printf("Enter the manifold number you wish to traverse: ");fflush(stdout);
+		 int scanned = scanf("%d", &manifoldChosen);
+	 if (scanned == EOF) return -1;
+	 if (scanned == 1 && manifoldChosen >= 1 && manifoldChosen <= (int) manifolds.size()) break;
+		 scanf("%*[^\n]"); // discard a bad line and ask again
+		 cout << "Please enter a number from 1 to " << manifolds.size() << "." << endl;
+	 }
+	 // Adjust the chosen manifold number to be zero-indexed
+	 	 return manifoldChosen - 1;
 }
 
 // Calculates the shoulder angle based on the x and y coordinates of the end effector
 void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, map<int, vector<KinematicEntry>>& manifolds) {
- // Calculate the radius from the origin to the x, y coordinates
- double r = sqrt(x * x + y * y);
+	 // Calculate the radius from the origin to the x, y coordinates
+	 double r = sqrt(x * x + y * y);
 
- // Collect the bin location associated with the radius
- int binIndex = floor(r / BIN_RESOLUTION) - floor(MIN_RADIUS / BIN_RESOLUTION);
+	 // Collect the bin location associated with the radius
+	 int binIndex = floor(r / BIN_RESOLUTION) - floor(MIN_RADIUS / BIN_RESOLUTION);
 
- // Check if the bin index is valid
- if (binIndex < 0 || binIndex >= binArray.size()) {
- cout << "Error: Target position (" << x << ", " << y << ") is out of reach." << endl;
- return;
+	 // Check if the bin index is valid
+	 if (binIndex < 0 || binIndex >= binArray.size()) {
+		 cout << "Error: Target position (" << x << ", " << y << ") is out of reach." << endl;
+		 return;
  }
 
  // Calculate the angle from the origin to the point (x, y)
@@ -466,6 +423,7 @@ void Microbot::ShoulderKinematics(double x, double y, vector<Bins>& binArray, ma
 
  // Export the collected kinematic entries to a CSV file for use in Mathematica
  ExportManifoldCSV("Manifold.csv", x, y, manifolds);
+ ExportFullLoopCSV("FullLoop.csv", x, y);
  }
 
 // Entries shorter than this are discarded (a sliver left over where a joint limit clips a manifold)
@@ -683,85 +641,6 @@ void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
  fclose(file);
 }
 
-
-// Takes too long to run, so it is commented out for now. Working on a better implementation
-/*
-// Records where each half-millimeter radius group starts and ends in the file.
-void Microbot::BinLocations(string filename, vector<Bins>& binArray) {
- ifstream file(filename, ios::binary);
- if (!file.is_open()) {
- cerr << "Error opening file: " << filename << endl;
- return;
- }
-
- file.seekg(0, ios::end);
- streamoff fileEnd = streamoff (file.tellg());
- file.seekg(0, ios::beg);
-
- string line;
- if (!getline(file, line) || !getline(file, line)) {
- cerr << "Kinematic table is missing its header or divider line." << endl;
- return;
- }
-
- // The table is grouped using floor(radius / 0.5).
- int firstBin = floor(MIN_RADIUS / BIN_RESOLUTION);
- int previousBin = -1;
- streamoff lineStart = streamoff (file.tellg());
- KinematicEntry entry;
-
- for (size_t i = 0; i < binArray.size(); ++i) {
- binArray[i].starting_offset = -1;
- binArray[i].ending_offset = -1;
- }
-
- // Read the file line by line and update the bin offsets based on the radius of each entry.
- while (std::getline(file, line)) {
- streampos nextLine = file.tellg();
- streamoff lineEnd = nextLine == streampos(-1)
- ? fileEnd
- : streamoff (nextLine);
-
- istringstream row(line);
-
- // Skip lines that do not contain valid kinematic data
- // Specifically, skips the header and divider lines
- if (!(row >> entry.r >> entry.elbowDeg >> entry.wristDeg >> entry.alpha)) {
- lineStart = lineEnd;
- continue;
- }
-
- // Determine the bin index for the current entry based on its radius.
- int binIndex = floor(entry.r / BIN_RESOLUTION) - firstBin;
-
- // Update the bin indices based on the current line
- if (binIndex != previousBin) {
- if (previousBin >= 0) {
- binArray[previousBin].ending_offset = lineStart;
- for (int emptyBin = previousBin + 1; emptyBin < binIndex; ++emptyBin) {
- binArray[emptyBin].starting_offset = lineStart;
- binArray[emptyBin].ending_offset = lineStart;
- }
- } else {
- for (int emptyBin = 0; emptyBin < binIndex; ++emptyBin) {
- binArray[emptyBin].starting_offset = lineStart;
- binArray[emptyBin].ending_offset = lineStart;
- }
- }
-
- previousBin = binIndex;
- binArray[binIndex].starting_offset = lineStart;
- }
- binArray[binIndex].ending_offset = lineEnd;
- lineStart = lineEnd;
- }
-
- return;
-}
-*/
-
-
-
 // Helper function for ForwardKinematicsMoveTo()
 void Microbot::ForwardKinematicsMoveToHelper(int speed, Jointspace &current, Jointspace &next, Registerspace &delta){
 	// Calculate the differences in joint angles
@@ -857,6 +736,63 @@ void Microbot::ExportManifoldCSV(string filename, double x, double y, map<int, v
 
  entryIndex++;
  }
+ }
+ outFile.close();
+}
+
+void Microbot::ExportFullLoopCSV(string filename, double x, double y){
+ const int samples = 3600;                                  // rows per loop (every 0.1 degrees of the loop's angle t)
+ const double r = hypot(x, y);
+ if (r < 1.0 || r >= MAX_RADIUS) {
+  cout << "Error: Target position (" << x << ", " << y << ") is out of reach." << endl;
+  return;
+ }
+ ofstream outFile(filename);
+ if (!outFile.is_open()) {
+  cerr << "Error opening file for writing: " << filename << endl;
+  return;
+ }
+ outFile << std::fixed << std::setprecision(6);             // enough digits that the tip is reproduced to well under 0.001 mm
+ outFile << "EntryIndex,Radius,Alpha,ShoulderDeg,ElbowDeg,WristDeg,StepShoulder,StepElbow,StepWrist,Manifold\n";
+
+ const double centre = atan2(y, x) * R2D;                   // direction of the tip from the shoulder
+ const double kappa = (r * r + LINK3 * LINK3 - (LINK1 + LINK2) * (LINK1 + LINK2)) / (2 * r * LINK3);
+ const bool oneLoop = kappa > -1.0;                         // r > 220 mm: the two elbow bends join into one loop
+ const double halfWindow = acos(min(kappa, 1.0)) * R2D;     // how far the hand can turn either side of the tip direction
+
+ int entryIndex = 0;
+ for (int loop = 0; loop < (oneLoop ? 1 : 2); ++loop) {
+  double lastShoulder = 0, lastWrist = 0;
+  for (int i = 0; i <= samples; ++i) {                      // i = samples repeats the first pose to close the loop
+   double t = 360.0 * i / samples;
+   double phi = oneLoop ? centre + halfWindow * sin(t * D2R) : centre + t;
+   int bend = oneLoop ? (cos(t * D2R) >= 0 ? +1 : -1) : (loop == 0 ? -1 : +1);
+   WsConfig c;
+   if (!PoseFromTip(x, y, phi, c, bend)) continue;
+   // Keep the shoulder and wrist angles continuous from one row to the next (no jumps of 360 degrees)
+   if (i > 0) {
+    while (c.sh - lastShoulder > 180.0) c.sh -= 360.0;
+    while (c.sh - lastShoulder < -180.0) c.sh += 360.0;
+    while (c.w - lastWrist > 180.0) c.w -= 360.0;
+    while (c.w - lastWrist < -180.0) c.w += 360.0;
+   }
+   lastShoulder = c.sh; lastWrist = c.w;
+
+   // The same alpha and radius the table stores: the tip's position with the shoulder at 0
+   double ax = LINK1 + LINK2 * cos(c.e * D2R) + LINK3 * cos((c.e + c.w) * D2R);
+   double ay = LINK2 * sin(c.e * D2R) + LINK3 * sin((c.e + c.w) * D2R);
+   double deltaSE = (c.sh + c.e) * D2R, deltaSEW = (c.sh + c.e + c.w) * D2R;
+   outFile << entryIndex++ << ","
+           << hypot(ax, ay) << ","
+           << atan2(ay, ax) * R2D << ","
+           << c.sh << ","
+           << c.e << ","
+           << c.w << ","
+           << (int) lround(-SHOULDER_STEPS * (c.sh * D2R) / (2 * PI)) << ","
+           << (int) lround(-ELBOW_STEPS * deltaSE / (2 * PI)) << ","
+           << (int) lround(-WRIST_STEPS * deltaSEW / (2 * PI)) << ","
+           << loop << "\n";
+  }
  }
  outFile.close();
 }
