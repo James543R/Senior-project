@@ -20,9 +20,12 @@ int main()
 	Registerspace homeSteps;                     // Local variable to store the home position of the microbot in motor steps
 
 
-	int spe = 235;				// Motor speed; should not be higher than 240
+	int spe = 230;				// Motor speed; should not be higher than 240
 
-	home = {0, 0, 90, 0, 0, 0, 0};
+	home = {0}; // Initialize home position to zero
+	home.t[2] = SHOULDER_HOME_DEG;
+	home.t[3] = ELBOW_HOME_DEG;
+	home.t[4] = WRIST_HOME_DEG;
 	 //robot.ForwardKinematicsMoveTo(spe, home);
 
 	// Stores the bin locations in the binArray vector for later use
@@ -33,21 +36,4 @@ int main()
 	homeSteps = current;                // Store the home position in motor steps for later use
 
 	robot.ManifoldTraversal(spe, binArray, current);
-
-	int r = 1;
-	printf("Enter 1 to go home: \n t =  ");fflush(stdout);
-	scanf("%d", &r);
-	// Tell the microbot to return to its home position
-	// Temporary code to return to home position
-	Registerspace delta = {0};
-	delta.r[2] = homeSteps.r[2]-current.r[2];
-	delta.r[3] = homeSteps.r[3]-current.r[3];
-	delta.r[4] = homeSteps.r[4]-current.r[4];
-	delta.r[5] = delta.r[4];
-	delta.r[6] = delta.r[3];
-
-	printf("%d \n %d \n %d \n", current.r[2], current.r[3], current.r[4]);
-
-	robot.SendStep(spe, delta);
-	fflush(stdout);
 }
