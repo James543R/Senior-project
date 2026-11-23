@@ -72,7 +72,7 @@ static void TipOf(const WsConfig& c, double& x, double& y) {
 void Microbot::MapWorkspace(int speed){
     printf("Map the workspace of the robotic arm. Press Enter to start: ");
     fflush(stdout);
-    scanf("%*[^\n]"); 
+    scanf("%*[^\n]");
     getchar();
 
     // Set the home configuration of the robotic arm
@@ -104,14 +104,14 @@ void Microbot::MapWorkspace(int speed){
         double aSh = -s0 * 360.0 / SHOULDER_STEPS;
         double aSE = -s1 * 360.0 / ELBOW_STEPS;
         double aSEW = -s2 * 360.0 / WRIST_STEPS;
-        E = aSE - aSh; 
+        E = aSE - aSh;
         W = aSEW - aSE;
     };
     double qe;  // the elbow angle in degrees
     double qw;  // the wrist angle in degrees
     // The elbow angle is adjusted to be within its limits, and the corresponding motor steps are updated accordingly.
     for (int guard = 0; guard < 4; ++guard) {
-        angles(qe, qw); 
+        angles(qe, qw);
         if (qe > elbow_max) {
             ++s1;
         } else if (qe < elbow_min) {
@@ -121,8 +121,8 @@ void Microbot::MapWorkspace(int speed){
         }
     }
     // The wrist angle is adjusted to be within its limits, and the corresponding motor steps are updated accordingly.
-    for (int guard = 0; guard < 4; ++guard) { 
-        angles(qe, qw); 
+    for (int guard = 0; guard < 4; ++guard) {
+        angles(qe, qw);
         if (qw > wrist_max) {
             ++s2;
         } else if (qw < wrist_min) {
@@ -133,7 +133,7 @@ void Microbot::MapWorkspace(int speed){
     }
     if (s2 - WRIST_HOME_STEPS > max_wrist_steps) {         // never past the wrist motor limit (counted from home)
         std::printf("Stopped: the wrist motor would pass its step limit: %d steps from home.\n", s2 - WRIST_HOME_STEPS);
-        stopped = true; 
+        stopped = true;
         return;
     }
     if (recording) {
@@ -154,13 +154,13 @@ void Microbot::MapWorkspace(int speed){
     int reply = SendStep(speed, delta);
     if (reply < 0) {      // the microbot never reported that the move finished: stop instead of carrying on with wrong positions
         std::printf("Error: the microbot did not answer move %d, so the tracked position may be wrong.\n", moveNumber);
-        stopped = true; 
+        stopped = true;
         return;
     }
-    current.r[2] += delta.r[2]; 
-    current.r[3] += delta.r[3]; 
+    current.r[2] += delta.r[2];
+    current.r[3] += delta.r[3];
     current.r[4] += delta.r[4];
-    current.r[5] = current.r[4]; 
+    current.r[5] = current.r[4];
     current.r[6] = current.r[3];
  };
 
@@ -171,7 +171,7 @@ if (stopped) {
     return;
 }
 double x0;
-double y0; 
+double y0;
 TipOf(at, x0, y0);         // the line starts where the tip is now
 const double phi0 = at.sh + at.e + at.w;  // with the hand pointing the way it points now
 const double dx = x - x0;
@@ -183,7 +183,7 @@ for (int i = 1; i <= n; ++i) {
     WsConfig p;
     if (!PoseFromTip(x0 + s * dx, y0 + s * dy, phi0 + s * dphi, p)) {
         printf("Stopped: (%.0f, %.0f) is out of reach.\n", x0 + s * dx, y0 + s * dy);
-        stopped = true; 
+        stopped = true;
         return;
     }
 moveTo(p);
@@ -213,13 +213,13 @@ static const WsConfig innerNotch[] = {
     { 135.000,  -96.500, -65.000 },   // tip ( 135,  176)
 };
 auto route = [&]() {
-stopped = false; 
-moveNumber = 0; 
-at = homeConfig; 
-trail.clear(); 
+stopped = false;
+moveNumber = 0;
+at = homeConfig;
+trail.clear();
 recording = false;
 moveTo({ shoulder_min, 0.0, 0.0 });
-recording = true; 
+recording = true;
 trail.push_back(at);
 // B: the inner edge. Floor first
 moveTo(corner);
@@ -234,7 +234,7 @@ if (lowWall) {
 double yStart = max(floorY, ySplit), yEnd = yStart; WsConfig top, pose;
 for (double y = yStart; y < yStart + 400; y += 0.25) {
     if (!PoseFromTip(xHigh, y, phiHold, pose) || pose.w <= wrist_min) break;
-    yEnd = y; 
+    yEnd = y;
     top = pose;
 }
     moveStraight(xHigh, yEnd, phiHold);
@@ -260,17 +260,17 @@ for (double y = yStart; y < yStart + 400; y += 0.25) {
 if (!route()) return;
  {
     Registerspace delta = {0};
-    delta.r[2] = homeSteps.r[2] - current.r[2]; 
-    delta.r[3] = homeSteps.r[3] - current.r[3]; 
+    delta.r[2] = homeSteps.r[2] - current.r[2];
+    delta.r[3] = homeSteps.r[3] - current.r[3];
     delta.r[4] = homeSteps.r[4] - current.r[4];
-    delta.r[5] = delta.r[4]; 
+    delta.r[5] = delta.r[4];
     delta.r[6] = delta.r[3];
     if (delta.r[2] || delta.r[3] || delta.r[4]) {
         SendStep(speed, delta);
-        current.r[2] = homeSteps.r[2]; 
-        current.r[3] = homeSteps.r[3]; 
-        current.r[4] = homeSteps.r[4]; 
-        current.r[5] = current.r[4]; 
+        current.r[2] = homeSteps.r[2];
+        current.r[3] = homeSteps.r[3];
+        current.r[4] = homeSteps.r[4];
+        current.r[5] = current.r[4];
         current.r[6] = current.r[3];
     }
 }
@@ -414,6 +414,7 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
         current.r[6] = current.r[3];
     }
     fflush(stdout);
+    printf("Program successfully exited");
 }
 
 // Prompts the user to choose a manifold to traverse and returns the chosen manifold key (zero-indexed),
@@ -763,9 +764,9 @@ void Microbot::AnglesToSteps(Jointspace &jointAngles, Registerspace &motorSteps)
     motorSteps.r[6] = motorSteps.r[3]; // Gripper motor is the same as elbow motor
 }
 
-// Function to move the microbot to a desired position using the 
-// degrees of each joint as input. Only used in main.cpp for experimental purposes. 
-// The user is prompted to enter the desired angles for each joint, and the microbot 
+// Function to move the microbot to a desired position using the
+// degrees of each joint as input. Only used in main.cpp for experimental purposes.
+// The user is prompted to enter the desired angles for each joint, and the microbot
 // will move to that position at the specified speed.
 void Microbot::ForwardKinematicsMoveTo(int speed, Jointspace &current){
     Registerspace delta = {0};
@@ -877,4 +878,224 @@ void Microbot::ExportFullLoopCSV(string filename, double x, double y){
         }
     }
     outFile.close();
+}
+
+
+// EXPERIMENTAL CODE
+// Same as MapWorkspace, but without the lowest-y limit
+void Microbot::MapWorkspaceNoFloor(int speed){
+	Registerspace zero = {0};
+	SendRead(&zero);
+    printf("Map the workspace of the robotic arm. Press Enter to start: ");
+    fflush(stdout);
+    scanf("%*[^\n]");
+    getchar();
+
+    // Set the home configuration of the robotic arm
+    const WsConfig homeConfig { SHOULDER_HOME_DEG, ELBOW_HOME_DEG, WRIST_HOME_DEG };
+    WsConfig at = homeConfig;
+    Registerspace current = {0}, homeSteps = {0};
+    {
+    Jointspace home = {0, 0, SHOULDER_HOME_DEG, ELBOW_HOME_DEG, WRIST_HOME_DEG, 0, 0};
+    AnglesToSteps(home, homeSteps);
+    current = homeSteps;
+    }
+
+    bool stopped = false;
+    bool recording = false;                   // true: remember every waypoint so it can be retraced
+    vector<WsConfig> trail;
+    int moveNumber = 0;
+
+    // Moves from `at` to `to` as ONE straight joint-space move, sending absolute step targets
+    auto moveTo = [&](const WsConfig& to) {
+    if (stopped) return;
+    double sh = to.sh, e = to.e, w = to.w;
+    // lround rounds to the nearest integer
+    int s0 = (int) lround(-SHOULDER_STEPS * (sh * D2R) / (2 * PI));
+    int s1 = (int) lround(-ELBOW_STEPS * ((sh + e) * D2R) / (2 * PI));
+    int s2 = (int) lround(-WRIST_STEPS * ((sh + e + w) * D2R) / (2 * PI));
+    // In case the angles are outside the joint limits due to rounding, move them back into range
+    auto angles = [&](double& E, double& W) {
+        // The angles of the elbow and wrist, in degrees, for these motor steps
+        double aSh = -s0 * 360.0 / SHOULDER_STEPS;
+        double aSE = -s1 * 360.0 / ELBOW_STEPS;
+        double aSEW = -s2 * 360.0 / WRIST_STEPS;
+        E = aSE - aSh;
+        W = aSEW - aSE;
+    };
+    double qe;  // the elbow angle in degrees
+    double qw;  // the wrist angle in degrees
+    // The elbow angle is adjusted to be within its limits, and the corresponding motor steps are updated accordingly.
+    for (int guard = 0; guard < 4; ++guard) {
+        angles(qe, qw);
+        if (qe > elbow_max) {
+            ++s1;
+        } else if (qe < elbow_min) {
+            --s1;
+        } else {
+            break;
+        }
+    }
+    // The wrist angle is adjusted to be within its limits, and the corresponding motor steps are updated accordingly.
+    for (int guard = 0; guard < 4; ++guard) {
+        angles(qe, qw);
+        if (qw > wrist_max) {
+            ++s2;
+        } else if (qw < wrist_min) {
+            --s2;
+        } else {
+            break;
+        }
+    }
+    if (s2 - WRIST_HOME_STEPS > max_wrist_steps) {         // never past the wrist motor limit (counted from home)
+        std::printf("Stopped: the wrist motor would pass its step limit: %d steps from home.\n", s2 - WRIST_HOME_STEPS);
+        stopped = true;
+        return;
+    }
+    if (recording) {
+        trail.push_back(to);
+    }
+    Registerspace delta = {0};
+    delta.r[2] = s0 - current.r[2];
+    delta.r[3] = s1 - current.r[3];
+    delta.r[4] = s2 - current.r[4];
+    delta.r[5] = delta.r[4];
+    delta.r[6] = delta.r[3];
+    at = to;
+    if (delta.r[2] == 0 && delta.r[3] == 0 && delta.r[4] == 0) {
+        return;
+    }
+    ++moveNumber;
+    fflush(stdout);
+    int reply = SendStep(speed, delta);
+    if (reply < 0) {      // the microbot never reported that the move finished: stop instead of carrying on with wrong positions
+        std::printf("Error: the microbot did not answer move %d, so the tracked position may be wrong.\n", moveNumber);
+        stopped = true;
+        return;
+    }
+    current.r[2] += delta.r[2];
+    current.r[3] += delta.r[3];
+    current.r[4] += delta.r[4];
+    current.r[5] = current.r[4];
+    current.r[6] = current.r[3];
+ };
+
+// Moves the tip in a straight line from where it is now to (x, y)
+const double HOP_MM = 15.0;               // longest hop along the line (mm)
+auto moveStraight = [&](double x, double y, double phiDeg) {
+if (stopped) {
+    return;
+}
+double x0;
+double y0;
+TipOf(at, x0, y0);         // the line starts where the tip is now
+const double phi0 = at.sh + at.e + at.w;  // with the hand pointing the way it points now
+const double dx = x - x0;
+const double dy = y - y0;
+const double dphi = phiDeg - phi0;
+const int n = max(1, (int) ceil(hypot(dx, dy) / HOP_MM));    // number of hops
+for (int i = 1; i <= n; ++i) {
+    const double s = (double) i / n;         // how far along the line this hop ends (0 to 1)
+    WsConfig p;
+    if (!PoseFromTip(x0 + s * dx, y0 + s * dy, phi0 + s * dphi, p)) {
+        printf("Stopped: (%.0f, %.0f) is out of reach.\n", x0 + s * dx, y0 + s * dy);
+        stopped = true;
+        return;
+    }
+moveTo(p);
+    }
+};
+
+// Limits of the wrist motor steps before it starts to rotate the hand
+const double phiLimit = -(max_wrist_steps + WRIST_HOME_STEPS) * 360.0 / WRIST_STEPS;
+const double phiHold = phiLimit + 0.5;
+// Where the end of the printed part is, relative to the tip, with the hand at phiHold (the part's end is the part that touches the wall)
+const double partDx = -(LINK3 - PART_ALONG) * cos(phiHold * D2R) - PART_SIDE * sin(phiHold * D2R);
+const double partDy = -(LINK3 - PART_ALONG) * sin(phiHold * D2R) + PART_SIDE * cos(phiHold * D2R);
+// Tip x of the wall edge for the low part of the wall and the high part, 2.5 mm off the keep-out line (room for the line's small bends)
+const double xLow  = KEEPOUT_X_LOW  + 2.5 - partDx;
+const double xHigh = KEEPOUT_X_HIGH + 2.5 - partDx;
+const double ySplit = KEEPOUT_SPLIT_Y - partDy + 3.0;     // tip height where the part's end passes the step in the wall (+3 mm above it)
+// Along the bottom of the reach the shoulder stays at its negative limit and the hand stays at phiHold, so only the forearm swings.
+// wallDir is the direction of the forearm when the tip reaches the wall (x = xLow); the bottom edge starts 15 degrees of swing before that.
+const double wallDir = -acos((xLow - LINK1 * cos(shoulder_min * D2R) - LINK3 * cos(phiHold * D2R)) / LINK2) * R2D;
+const WsConfig corner { shoulder_min, wallDir + 15.0 - shoulder_min, phiHold - wallDir - 15.0 };
+const WsConfig bottom { shoulder_min, wallDir - shoulder_min, phiHold - wallDir };
+// The few joint-angle corners of the notch at the top of the wall (shoulder, elbow, wrist), the last one carrying the elbow
+// up until the line crosses the arc of radius 220 mm. Measured with the wall as it is now.
+static const WsConfig innerNotch[] = {
+    { 105.000, -126.000, -65.000 },   // tip ( 129,  -27)
+    { 107.000, -125.000, -65.000 },   // tip ( 134,  -19)
+    { 108.000, -126.000, -65.000 },   // tip ( 131,  -20)
+    { 133.000, -133.000, -65.000 },   // tip ( 114,    7)
+    { 135.000,  -96.500, -65.000 },   // tip ( 135,  176)
+};
+auto route = [&]() {
+stopped = false;
+moveNumber = 0;
+at = homeConfig;
+trail.clear();
+recording = false;
+moveTo({ shoulder_min, 0.0, 0.0 });
+recording = true;
+trail.push_back(at);
+// B: the inner edge. Along the bottom of the reach to the wall first
+if (isnan(wallDir)) {
+    printf("Stopped: the wall is out of reach.\n");
+    return false;
+}
+moveTo(corner);
+moveTo(bottom);
+moveStraight(xLow, ySplit, phiHold);                       // up the low part of the wall
+moveStraight(xHigh, ySplit, phiHold);                      // across the step
+// up the high part until the wrist reaches its own limit
+{
+double yStart = ySplit, yEnd = yStart; WsConfig top, pose;
+for (double y = yStart; y < yStart + 400; y += 0.25) {
+    if (!PoseFromTip(xHigh, y, phiHold, pose) || pose.w <= wrist_min) break;
+    yEnd = y;
+    top = pose;
+}
+    moveStraight(xHigh, yEnd, phiHold);
+}
+    for (const WsConfig& n : innerNotch) moveTo(n);
+    recording = false;
+    // retrace B back to the corner and home
+    for (int i = (int) trail.size() - 2; i >= 0; --i) moveTo(trail[i]);
+    moveTo(homeConfig);
+    // C: the left side of the outer edge: shoulder to its positive limit, then the elbow, then the wrist
+    moveTo({ shoulder_max, 0.0, 0.0 });
+    moveTo({ shoulder_max, elbow_max, 0.0 });
+    moveTo({ shoulder_max, elbow_max, wrist_max });
+    moveTo({ -5.600, elbow_max, wrist_max });
+    // E: retrace back home
+    moveTo({ shoulder_max, elbow_max, wrist_max });
+    moveTo({ shoulder_max, elbow_max, 0.0 });
+    moveTo({ shoulder_max, 0.0, 0.0 });
+    moveTo(homeConfig);
+    return !stopped;
+};
+
+if (!route()) return;
+ {
+    Registerspace delta = {0};
+    delta.r[2] = homeSteps.r[2] - current.r[2];
+    delta.r[3] = homeSteps.r[3] - current.r[3];
+    delta.r[4] = homeSteps.r[4] - current.r[4];
+    delta.r[5] = delta.r[4];
+    delta.r[6] = delta.r[3];
+    if (delta.r[2] || delta.r[3] || delta.r[4]) {
+        SendStep(speed, delta);
+        current.r[2] = homeSteps.r[2];
+        current.r[3] = homeSteps.r[3];
+        current.r[4] = homeSteps.r[4];
+        current.r[5] = current.r[4];
+        current.r[6] = current.r[3];
+    }
+}
+    fflush(stdout);
+    printf("Workspace map finished. Ending step counts: %d %d %d\n", current.r[2], current.r[3], current.r[4]);
+    Registerspace actual = {0};
+    SendRead(&actual);          // prints the step counts the controller itself reports, to compare with the tracked ones
+    printf("Total step change: %d %d %d %d %d\n", actual.r[2] - zero.r[2], actual.r[3] - zero.r[3], actual.r[4] - zero.r[4], actual.r[5] - zero.r[5], actual.r[6] - zero.r[6]);
 }
