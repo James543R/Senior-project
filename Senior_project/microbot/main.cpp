@@ -17,8 +17,6 @@ int main()
 	vector<KinematicEntry> matchingEntries;      // Container for matching kinematic entries
 	vector<Bins> binArray(NUM_BINS);             // Container for bin locations
 	Registerspace current;                       // Local variable to store the current position of the microbot in motor steps
-	Registerspace homeSteps;                     // Local variable to store the home position of the microbot in motor steps
-
 
 	int spe = 230;				// Motor speed; should not be higher than 240
 
@@ -26,14 +24,16 @@ int main()
 	home.t[2] = SHOULDER_HOME_DEG;
 	home.t[3] = ELBOW_HOME_DEG;
 	home.t[4] = WRIST_HOME_DEG;
-	 //robot.ForwardKinematicsMoveTo(spe, home);
 
+	/*
 	// Stores the bin locations in the binArray vector for later use
 	robot.BinLocations(filePath, binArray);
 
 	// Convert the home position from joint angles to motor steps
-	robot.AnglesToSteps(home, current); // Home in motor steps = {-1768, -1039, -384} for shoulder, elbow, and wrist respectively
-	homeSteps = current;                // Store the home position in motor steps for later use
+	robot.AnglesToSteps(home, current); // Home in motor steps = {-1767, -1039, -383} for shoulder, elbow, and wrist respectively
 
 	robot.ManifoldTraversal(spe, binArray, current);
+	*/
+
+	robot.MapWorkspaceNoFloor(spe);
 }
