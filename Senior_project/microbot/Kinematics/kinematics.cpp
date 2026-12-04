@@ -11,7 +11,7 @@
 #define D2R (PI / 180.0)
 #define R2D (180.0 / PI)
 
-constexpr double MAX_JOINT_DISTANCE = 5.0; // Maximum allowed distance between consecutive joint configurations in degrees
+constexpr double MAX_JOINT_DISTANCE = 4.0; // Maximum allowed distance between consecutive joint configurations in degrees
 constexpr int TRAVERSAL_STEP = 5;          // The number of moves skipped every time the robot moves
 
 const string filePath = "Kinematics/kinematic_table.txt";
@@ -19,8 +19,8 @@ const string filePath = "Kinematics/kinematic_table.txt";
 // The max amount of wrist motor steps FROM HOME before the wrist starts to rotate (one wrist cable runs out and the hand turns)
 // ABSOLUTE MAX IS ABOUT 830. USING 780 FOR SAFETY
 int max_wrist_steps = 780;
-// The wrist motor's absolute step count at home (shoulder 90, elbow 0, wrist 0): -WRIST_STEPS * 90 / 360
 constexpr int RoundToInt(double v) { return (int) (v < 0 ? v - 0.5 : v + 0.5); }
+// The wrist motor's absolute step count at home (shoulder 90, elbow 0, wrist 0): -WRIST_STEPS * 90 / 360
 constexpr int WRIST_HOME_STEPS = RoundToInt(-WRIST_STEPS * (SHOULDER_HOME_DEG + ELBOW_HOME_DEG + WRIST_HOME_DEG) / 360.0);
 
 // Tracker to check that the wrist motor hasn't exceeded its limits
