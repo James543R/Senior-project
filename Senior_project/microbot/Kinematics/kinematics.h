@@ -15,8 +15,7 @@
 #elif __has_include(<Serial.h>)
 #include <Serial.h>
 #else
-// Allow IntelliSense to parse this header when the hardware serial library
-// is not available in the current include path.
+
 class CSerial {};
 #endif
 
@@ -24,7 +23,7 @@ class CSerial {};
 #define SHOULDER_STEPS 7072
 #define ELBOW_STEPS 4158
 // The number of steps for the right and left wrist motors are the same,
-// so we can use a single constant for both
+// so one number is used for both
 #define WRIST_STEPS 1536
 #define GRIPPER_STEPS 13.2
 #define BIN_RESOLUTION 0.5  // Resolution for bin locations in millimeters
@@ -42,7 +41,7 @@ constexpr double elbow_min = -150.0;
 constexpr double elbow_max = 65.0;
 constexpr double wrist_min = -65.0;
 constexpr double wrist_max = 105.0;
-constexpr double min_yaxis = -305;   // lowest the tip may go (mm); targets below it are rejected, and the workspace map's floor is here
+constexpr double min_yaxis = -305;   // lowest the tip may go (mm)
 
 using namespace std;
 
@@ -56,7 +55,7 @@ constexpr double LINK3 = 135.5;
 constexpr double PART_ALONG = LINK3 - 94.0;
 // The 3D printed part is 62.71 mm to the right of the tip or link 3's end.
 constexpr double PART_SIDE  = -62.71;
-// The base is a box centred on the shoulder pivot (x and y in mm, world frame: x right, y straight ahead at home)
+// The base is a box centered on the shoulder pivot
 constexpr double BASE_HALF_X    = 43.0;
 constexpr double BASE_HALF_Y    = 42.0;   // bottom of the base box, below the pivot
 constexpr double BASE_TOP_Y     = 42.0;   // top of the base box, above the pivot
@@ -76,7 +75,6 @@ inline bool PartHitsBase(double shoulderDeg, double elbowDeg, double wristDeg) {
     double wx = LINK1 * cos(a) + LINK2 * cos(b), wy = LINK1 * sin(a) + LINK2 * sin(b);
     double x = wx + PART_ALONG * cos(c) - PART_SIDE * sin(c);
     double y = wy + PART_ALONG * sin(c) + PART_SIDE * cos(c);
-    // the part is a straight bar from the wrist to its end: test points along it, not just the end
     for (int i = 0; i <= 20; ++i) {
         double t = i / 20.0, px = wx + t * (x - wx), py = wy + t * (y - wy);
         if (fabs(px) < BASE_HALF_X + BASE_CLEARANCE && py > -(BASE_HALF_Y + BASE_CLEARANCE) && py < BASE_TOP_Y + BASE_CLEARANCE) return true;
@@ -86,10 +84,10 @@ inline bool PartHitsBase(double shoulderDeg, double elbowDeg, double wristDeg) {
 }
 
 
-// Allows the manifold to be sorted in order of the position along it (t) and to carry the original entry with it
+// Allows the manifold to be sorted
 struct ManifoldSpot { int branch; double t; };
 inline ManifoldSpot ManifoldPosition(double elbowDeg, double wristDeg, double alphaDeg) {
-    double hand = fmod(elbowDeg + wristDeg - alphaDeg, 360.0);       // hand direction from the tip direction, -180..180
+    double hand = fmod(elbowDeg + wristDeg - alphaDeg, 360.0);       // hand direction from the tip direction, -180 to 180
     if (hand > 180.0) {
         hand -= 360.0;
     }
