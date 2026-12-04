@@ -3,11 +3,10 @@
 
     The table holds EVERY motor-step combination of the elbow and wrist inside their joint limits (about 1.8 million
     entries). For each one it stores the radius the tip would reach (r) and the direction of the tip as seen from link 1
-    (alpha). Entries are grouped by radius into 0.5 mm bins, so a bin is a thin band of lattice points around the
-    self-motion manifolds of the arm at that radius.
+    (alpha). Entries are grouped by radius into 0.5 mm bins.
 
     Inside a bin the rows are sorted: first by manifold (which of the bin's one or two manifolds the entry is on), then by
-    position along that manifold. Both come from ManifoldPosition in kinematics.h, evaluated at the bin's centre radius. So
+    position along that manifold. Both come from ManifoldPosition in kinematics.h, evaluated at the bin's center radius. So
     the table is a bucket sort on radius (the bin), then a sort on (manifold, position) inside each bucket, and finding a
     bin later is a direct lookup of its file offset (BinLocations).
 
@@ -45,7 +44,7 @@ int main() {
         }
     }
 
-    // Sort each bin by manifold, then by position along the manifold (evaluated at the bin's centre radius)
+    // Sort each bin by manifold, then by position along the manifold
     for (size_t b = 0; b < bins.size(); ++b) {
         double binRadius = (firstBin + b + 0.5) * BIN_RESOLUTION;
         for (Row& row : bins[b]) {
