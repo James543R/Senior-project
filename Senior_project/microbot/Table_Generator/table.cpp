@@ -3,10 +3,11 @@
 
     The table holds EVERY motor-step combination of the elbow and wrist inside their joint limits (about 1.8 million
     entries). For each one it stores the radius the tip would reach (r) and the direction of the tip as seen from link 1
-    (alpha). Entries are grouped by radius into 0.5 mm bins.
+    (alpha). Entries are grouped by radius into 0.5 mm bins, so a bin is a thin band of lattice points around the
+    self-motion manifolds of the arm at that radius.
 
     Inside a bin the rows are sorted: first by manifold (which of the bin's one or two manifolds the entry is on), then by
-    position along that manifold. Both come from ManifoldPosition in kinematics.h, evaluated at the bin's center radius. So
+    position along that manifold. Both come from ManifoldPosition in kinematics.h, evaluated at the bin's centre radius. So
     the table is a bucket sort on radius (the bin), then a sort on (manifold, position) inside each bucket, and finding a
     bin later is a direct lookup of its file offset (BinLocations).
 
@@ -26,7 +27,7 @@
 #include <vector>
 #include <algorithm>
 
-struct Row { double r, elbow, wrist, alpha; int which; double t; };
+struct Row { double r, elbow, wrist, alpha; int branch; double t; };
 
 int main() {
     const double D2R = PI / 180.0, R2D = 180.0 / PI;
@@ -44,15 +45,14 @@ int main() {
         }
     }
 
-    // Sort each bin by manifold, then by position along the manifold
+    // Sort each bin by manifold, then by position along the manifold (evaluated at the bin's centre radius)
     for (size_t b = 0; b < bins.size(); ++b) {
-        double binRadius = (firstBin + b + 0.5) * BIN_RESOLUTION;
         for (Row& row : bins[b]) {
-            ManifoldSpot spot = ManifoldPosition(row.elbow, row.wrist, row.alpha, binRadius);
-            row.which = spot.which;
+            ManifoldSpot spot = ManifoldPosition(row.elbow, row.wrist, row.alpha);
+            row.branch = spot.branch;
             row.t = spot.t;
         }
-        std::sort(bins[b].begin(), bins[b].end(), [](const Row& a, const Row& c) { return a.which != c.which ? a.which < c.which : a.t < c.t; });
+        std::sort(bins[b].begin(), bins[b].end(), [](const Row& a, const Row& c) { return a.branch != c.branch ? a.branch < c.branch : a.t < c.t; });
     }
 
     std::ofstream file("kinematic_table.txt");
