@@ -105,7 +105,7 @@ void Microbot::MapWorkspace(int speed){
     auto moveTo = [&](const WsConfig& to) {
     if (stopped) return;
     double sh = to.sh; 
-    double e = to.e
+    double e = to.e;
     double w = to.w;
     // lround rounds to the nearest integer
     int s0 = (int) lround(-SHOULDER_STEPS * (sh * D2R) / (2 * PI));
