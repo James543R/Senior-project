@@ -12,7 +12,7 @@ Microbot::Microbot(){
 int Microbot::SendStep(int speed, Registerspace del)
 {
 	int ret_num = 0; //returned from readFile()
-	double timer = 5 * MAXTIME;
+	double timer = 50 * MAXTIME;
 	char ret[2];
 	/*
 	 * create a C++ String to hold the instruction for the microbot
