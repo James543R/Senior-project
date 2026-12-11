@@ -11,6 +11,20 @@
 #define D2R (PI / 180.0)
 #define R2D (180.0 / PI)
 
+/*
+
+	IMPORTANT INFO:
+	
+	IF THE WRIST STARTS TO TWIST DUE TO CABLE LENGTH BEING SURPASSED, DECREASE THE CONSTANT max_wrist_steps.
+	
+	TO TRAVERSE EVERY ENTRY IN A MANIFOLD SET MAX_JOINT_DISTANCE AND TRAVERSAL_STEP TO 0.
+
+	THE FUNCTION ForwardKinematicsMoveTo DOES NOT IMPLEMENT ANY JOINT OR OBSTACLE LIMITS. THIS MAKES IT
+	USEFUL FOR DETERMINING LIMITS BUT IT IS ALSO A "DANGEROUS" FUNCTION IF NOT USED CORRECTLY. IT IS NOT
+	CALLED ANYWHERE IN THE PROGRAM, IT WAS ONLY USED FOR TESTING.
+
+*/
+
 constexpr double MAX_JOINT_DISTANCE = 4.0; // Maximum allowed distance between consecutive joint configurations in degrees
 constexpr int TRAVERSAL_STEP = 5;          // The number of moves skipped every time the robot moves
 
@@ -180,8 +194,8 @@ void Microbot::ManifoldTraversal(int speed, vector<Bins>& binArray, Registerspac
             current.r[6] = current.r[3];
 
             // The first move takes the arm from wherever it was to the start of the manifold. Wait here so the marker can be
-            // brought to the board (or the camera started) before the traversal begins. The first loop throws away what is left of
-            // the line typed for the last prompt (the Enter after the number), the second waits for a fresh Enter.
+            // brought to the board (or the camera started) before the traversal begins. Requires hitting enter twice before
+			// the traversal begins
             if (i == 0) {
                 printf("The arm is at the start of the manifold. Press Enter to begin the traversal: ");
                 fflush(stdout);
