@@ -1,24 +1,26 @@
 /*
+
     Kinematic table generator.
 
-    The table holds EVERY motor-step combination of the elbow and wrist inside their joint limits (about 1.8 million
-    entries). For each one it stores the radius the tip would reach (r) and the direction of the tip as seen from link 1
-    (alpha). Entries are grouped by radius into 0.5 mm bins, so a bin is a thin band of lattice points around the
-    self-motion manifolds of the arm at that radius.
+    The table holds EVERY motor-step combination of the elbow and wrist inside their joint limits. 
+    For each one it stores the radius the tip would reach (r) and the direction of the tip (alpha). 
+    Entries are grouped by radius into 0.5 mm bins.
 
-    Inside a bin the rows are sorted: first by manifold (which of the bin's one or two manifolds the entry is on), then by
-    position along that manifold. Both come from ManifoldPosition in kinematics.h, evaluated at the bin's centre radius. So
-    the table is a bucket sort on radius (the bin), then a sort on (manifold, position) inside each bucket, and finding a
-    bin later is a direct lookup of its file offset (BinLocations).
+    Inside a bin the rows are sorted: first by manifold, then by position along that manifold. 
+    Both come from ManifoldPosition in kinematics.h, evaluated at the bin's center radius. So
+    the table is a bucket sort on radius (the bin), then a sort on (manifold, position) inside 
+    each bucket, and finding a bin later is a direct lookup of its file offset (BinLocations).
 
     File layout:
       R (mm) | Elbow (deg) | Wrist (deg) | Alpha (deg) | Bin
 
-      R      the entry's actual radius (it is NOT the bin's radius)
+      R      the entry's radius
       Bin    index into binArray: floor(r / BIN_RESOLUTION) - floor(MIN_RADIUS / BIN_RESOLUTION)
 
-    The runtime moves each entry onto the exact target radius (RefineToRadius in kinematics.cpp). That shifts neighbours
-    by a hair, so it puts the few entries that ended up out of order back in order.
+      IMPORTANT!!!
+      IF JOINT LIMITS OR LINK LENGTHS EVER CHANGE, THE TABLE WILL NEED TO BE REBUILT BY JUST
+      RUNNING THIS FILE. THIS FILE DOES REFERENCE kinematics.h.
+      
 */
 #include "kinematics.h"
 #include <fstream>
